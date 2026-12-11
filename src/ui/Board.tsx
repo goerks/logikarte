@@ -46,15 +46,16 @@ function Star({ x, y }: { x: number; y: number }) {
   );
 }
 
-export function Board({ level, pip, items, mood }: { level: Level; pip: PipView; items: Set<string>; mood: Mood }) {
+export interface BoardProps { level: Level; pip: PipView; items: Set<string>; mood: Mood }
+
+/** Spielfeld-Inhalt ohne äusseres SVG, damit es auch auf Druckblättern verwendet werden kann. */
+export function BoardArt({ level, pip, items, mood }: BoardProps) {
   const cells = [];
   for (let y = 0; y < level.h; y++)
     for (let x = 0; x < level.w; x++)
       cells.push(<rect key={`${x}-${y}`} x={x * S} y={y * S} width={S} height={S} fill={(x + y) % 2 ? '#86cc62' : '#93d56d'} />);
-
   return (
-    <svg class="board" viewBox={`-12 -12 ${level.w * S + 24} ${level.h * S + 24}`} role="img"
-      aria-label={`Spielfeld ${level.w} mal ${level.h} Felder`}>
+    <g>
       <rect x="-12" y="-12" width={level.w * S + 24} height={level.h * S + 24} rx="26" fill="#5fae45" />
       <g>{cells}</g>
       <circle cx={level.start.x * S + 50} cy={level.start.y * S + 50} r="38" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="4 10" stroke-linecap="round" opacity=".8" />
@@ -62,8 +63,18 @@ export function Board({ level, pip, items, mood }: { level: Level; pip: PipView;
       {[...level.rocks].map((k) => { const [x, y] = k.split(',').map(Number); return <Rock key={k} x={x} y={y} />; })}
       {level.items.filter((p) => items.has(key(p))).map((p) => <Apple key={key(p)} {...p} />)}
       <g class="pip" style={{ transform: `translate(${pip.x * S + 50}px, ${pip.y * S + 50}px) rotate(${pip.angle}deg)` }}>
-        <g class={`mood ${mood}`}><Pip /></g>
+        <g class={`mood ${mood}`}><Pip apples={level.items.length - items.size} /></g>
       </g>
+    </g>
+  );
+}
+
+export function Board(props: BoardProps) {
+  const { level } = props;
+  return (
+    <svg class="board" viewBox={`-12 -12 ${level.w * S + 24} ${level.h * S + 24}`} role="img"
+      aria-label={`Spielfeld ${level.w} mal ${level.h} Felder`}>
+      <BoardArt {...props} />
     </svg>
   );
 }

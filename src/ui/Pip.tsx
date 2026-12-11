@@ -1,18 +1,51 @@
-/** Pip von oben gesehen, blickt nach Osten (Drehung 0). Ein kleiner Igel-Fuchs. */
-export function Pip() {
+/**
+ * Pip, der Igel, aus der Vogelperspektive wie das ganze Spielfeld. Er blickt nach rechts (Osten);
+ * die Bühne dreht ihn. Die helle, spitze Schnauze mit der schwarzen Nase zeigt immer klar die Richtung.
+ * Gesammelte Äpfel trägt er auf den Stacheln, wie im Bilderbuch.
+ */
+
+const BROWN = '#6b4a32', LIGHT = '#8f6a4a', SKIN = '#f6dcb6', INK = '#1d1a3a', PINK = '#ffb0a3';
+
+function spikes(cx: number, cy: number, r1: number, r2: number, a0: number, a1: number, n: number) {
+  const pts: string[] = [];
+  for (let i = 0; i <= n * 2; i++) {
+    const a = ((a0 + ((a1 - a0) * i) / (n * 2)) * Math.PI) / 180;
+    const r = i % 2 ? r2 : r1;
+    pts.push(`${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`);
+  }
+  return pts.join(' ');
+}
+
+function Apple({ x, y }: { x: number; y: number }) {
   return (
     <g>
-      <ellipse cx="-2" cy="6" rx="34" ry="28" fill="rgba(0,0,0,.18)" />
-      <path d="M-34 0c0-18 8-28 22-30l-6 8 10-4-2 8 9-6v44l-9-6 2 8-10-4 6 8C-26 28-34 18-34 0z" fill="#8a5a3c" />
-      <ellipse cx="2" cy="0" rx="28" ry="25" fill="#ff8c42" />
-      <path d="M8-22 20-34 22-16zM8 22l12 12 2-18z" fill="#ff8c42" />
-      <path d="M12-22l7-7 1 9zM12 22l7 7 1-9z" fill="#ffd0a8" />
-      <ellipse cx="26" cy="0" rx="14" ry="11" fill="#ffd0a8" />
-      <circle cx="39" cy="0" r="5" fill="#1d1a3a" />
-      <circle cx="17" cy="-11" r="4.2" fill="#1d1a3a" />
-      <circle cx="17" cy="11" r="4.2" fill="#1d1a3a" />
-      <circle cx="18.5" cy="-12.5" r="1.4" fill="#fff" />
-      <circle cx="18.5" cy="9.5" r="1.4" fill="#fff" />
+      <circle cx={x} cy={y} r="7.5" fill="#ef476f" stroke={INK} stroke-width="1.5" />
+      <path d={`M${x} ${y - 7}q1-4 4-5`} stroke={INK} stroke-width="1.6" fill="none" stroke-linecap="round" />
+      <path d={`M${x + 2} ${y - 9}q5-4 8-1q-4 4-8 1z`} fill="#3fa34d" />
+    </g>
+  );
+}
+
+export function Pip({ apples = 0 }: { apples?: number }) {
+  return (
+    <g transform="scale(.88)">
+      <ellipse cx="2" cy="5" rx="40" ry="32" fill="rgba(0,0,0,.2)" />
+      <g fill="#4a3020">
+        <ellipse cx="16" cy="-27" rx="6" ry="4.5" /><ellipse cx="16" cy="27" rx="6" ry="4.5" />
+        <ellipse cx="-22" cy="-27" rx="6" ry="4.5" /><ellipse cx="-22" cy="27" rx="6" ry="4.5" />
+      </g>
+      <polygon points={spikes(-6, 0, 27, 43, 55, 305, 14)} fill={BROWN} stroke={INK} stroke-width="2" stroke-linejoin="round" />
+      <ellipse cx="-6" cy="0" rx="29" ry="26" fill={BROWN} />
+      <polygon points={spikes(-6, 0, 16, 26, 70, 290, 11)} fill={LIGHT} />
+      <circle cx="12" cy="-19" r="6.5" fill={SKIN} stroke={INK} stroke-width="2" />
+      <circle cx="12" cy="19" r="6.5" fill={SKIN} stroke={INK} stroke-width="2" />
+      <circle cx="12" cy="-19" r="2.8" fill={PINK} /><circle cx="12" cy="19" r="2.8" fill={PINK} />
+      <path d="M6 -19 C24 -19 42 -7 49 0 C42 7 24 19 6 19 C0 10 0 -10 6 -19 Z" fill={SKIN} stroke={INK} stroke-width="2" stroke-linejoin="round" />
+      <circle cx="49" cy="0" r="6" fill={INK} />
+      <circle cx="50.5" cy="-1.8" r="1.6" fill="#fff" />
+      <circle cx="25" cy="-8.5" r="4" fill={INK} /><circle cx="25" cy="8.5" r="4" fill={INK} />
+      <circle cx="26.3" cy="-9.6" r="1.3" fill="#fff" /><circle cx="26.3" cy="7.4" r="1.3" fill="#fff" />
+      {[[-16, -10], [-20, 12], [-2, 2]].slice(0, apples).map(([x, y], i) => <Apple key={i} x={x} y={y} />)}
     </g>
   );
 }
