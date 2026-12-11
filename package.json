@@ -9,11 +9,13 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "check": "tsc --noEmit && vitest run && playwright test"
+    "check": "tsc --noEmit && vitest run && playwright test",
+    "spieler": "node e2e/spieler/spiele.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
     "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.12",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0",
@@ -22,6 +24,7 @@
   "dependencies": {
     "@fontsource/fredoka": "^5.3.1",
     "@fontsource/nunito": "^5.3.1",
+    "js-aruco2": "^2.0.0",
     "preact": "^11.3.0"
   }
 }
