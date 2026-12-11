@@ -6,7 +6,7 @@ import { inside, type Level } from '../core/level';
 import { DX, DY, key, type CardKind } from '../core/types';
 import { Board, type Mood, type PipView } from './Board';
 import { Card, CARD_LABEL } from './Card';
-import { IconBack, IconClear, IconPlay, IconRetry, IconSpeak, IconUndo, Stars } from './icons';
+import { IconBack, IconCamera, IconClear, IconPlay, IconRetry, IconSpeak, IconUndo, Stars } from './icons';
 import { canSpeak, speak } from './speak';
 
 type Phase = 'edit' | 'running' | 'bump' | 'end' | 'limit' | 'win';
@@ -15,9 +15,16 @@ type Done = Extract<Ev, { t: 'done' }>;
 const STEP_MS = 620;
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-interface Props { level: Level; index: number; total: number; best: number; onBack(): void; onNext?: () => void; onWin(stars: number): void }
+interface Props {
+  level: Level; index: number; total: number; best: number;
+  /** Karten von aussen (z.B. aus dem Foto); ersetzen die Leiste beim Öffnen. */
+  initialCards?: CardKind[];
+  /** Mit initialCards: Pip läuft sofort los. */
+  autoRun?: boolean;
+  onBack(): void; onNext?: () => void; onWin(stars: number): void; onPhoto?: () => void;
+}
 
-export function LevelScreen({ level, index, total, best, onBack, onNext, onWin }: Props) {
+export function LevelScreen({ level, index, total, best, initialCards, autoRun, onBack, onNext, onWin, onPhoto }: Props) {
   const def = level.def;
   const startPip = (): PipView => ({ x: level.start.x, y: level.start.y, angle: level.dir * 90 });
   const [cards, setCards] = useState<CardKind[]>([]);
@@ -42,17 +49,23 @@ export function LevelScreen({ level, index, total, best, onBack, onNext, onWin }
     setActive(null); setErrAt(null); setMissPick(null); setMood('idle'); setDone(null); setPhase('edit');
   };
 
-  // Level wechselt: alles zurück auf Anfang.
-  useEffect(() => { setCards([]); reset(); return () => clearTimeout(timer.current); }, [level]);
+  // Level wechselt: alles zurück auf Anfang (oder auf die Karten aus dem Foto).
+  useEffect(() => {
+    const given = (initialCards ?? []).slice(0, def.maxCards);
+    setCards(given);
+    reset();
+    if (autoRun && given.length) play(given);
+    return () => clearTimeout(timer.current);
+  }, [level, initialCards]);
 
   const edit = (next: CardKind[]) => { if (phase !== 'edit') reset(); setCards(next); };
   const add = (k: CardKind) => { if (phase === 'running' || cards.length >= def.maxCards) return; edit([...cards, k]); };
   const removeAt = (i: number) => { if (phase === 'running') return; edit(cards.filter((_, j) => j !== i)); };
 
-  const play = () => {
-    if (!cards.length || phase === 'running') return;
+  const play = (list: CardKind[] = cards) => {
+    if (!list.length || phase === 'running') return;
     reset();
-    const { events } = simulate(level, cardsToProgram(cards));
+    const { events } = simulate(level, cardsToProgram(list));
     setPhase('running');
     const ms = reduced() ? 260 : STEP_MS;
     let i = 0, miss: number | null = null;
@@ -77,7 +90,7 @@ export function LevelScreen({ level, index, total, best, onBack, onNext, onWin }
         case 'done':
           setActive(null); setDone(ev); setPhase(ev.outcome);
           if (ev.outcome === 'end' && ev.itemsLeft && miss !== null) setErrAt(miss);
-          if (ev.outcome === 'win') { setMood('win'); onWin(cards.length <= def.best ? 3 : 2); }
+          if (ev.outcome === 'win') { setMood('win'); onWin(list.length <= def.best ? 3 : 2); }
           return;
       }
       timer.current = window.setTimeout(tick, ms);
@@ -153,11 +166,12 @@ export function LevelScreen({ level, index, total, best, onBack, onNext, onWin }
           </section>
 
           <div class="controls">
+            {onPhoto && <button class="photo small" onClick={onPhoto} disabled={running} aria-label="Foto"><IconCamera /><span aria-hidden="true">Foto</span></button>}
             <button class="round soft" onClick={() => edit(cards.slice(0, -1))} disabled={running || !cards.length} aria-label="Letzte Karte weg"><IconUndo /></button>
             <button class="round soft" onClick={() => edit([])} disabled={running || !cards.length} aria-label="Alle Karten weg"><IconClear /></button>
             {phase === 'edit' || phase === 'running'
-              ? <button class="go" onClick={play} disabled={running || !cards.length}><IconPlay /> Los</button>
-              : <button class="go" onClick={phase === 'win' ? play : reset}><IconRetry /> {phase === 'win' ? 'Nochmal' : 'Pip zurück'}</button>}
+              ? <button class="go" onClick={() => play()} disabled={running || !cards.length}><IconPlay /> Los</button>
+              : <button class="go" onClick={phase === 'win' ? () => play() : reset}><IconRetry /> {phase === 'win' ? 'Nochmal' : 'Pip zurück'}</button>}
           </div>
         </div>
       </div>

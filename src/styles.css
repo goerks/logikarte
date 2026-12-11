@@ -120,7 +120,7 @@ svg { display: block; }
 /* Druckansicht */
 .print { min-height: 100%; }
 .go.small { flex: none; min-height: 52px; font-size: 20px; padding: 0 20px; }
-.printhelp { padding: 16px max(3vw, 16px) 0; } .printhelp p { margin: 0; max-width: 80ch; font-size: 17px; }
+.printhelp { padding: 16px max(3vw, 16px) 0; display: grid; gap: 8px; } .printhelp p { margin: 0; max-width: 80ch; font-size: 17px; }
 .docs { list-style: none; margin: 0; padding: 16px max(3vw, 16px) 32px; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
 .docs li { background: var(--paper); border: 2px solid var(--line); border-radius: 18px; overflow: hidden; display: grid; }
 .thumb { background: #f1ecdc; padding: 10px; }
@@ -139,6 +139,64 @@ svg { display: block; }
 }
 .worlddone { font-weight: 800; }
 .maplink { min-height: 44px; padding: 0 16px; font-weight: 800; color: var(--soft); text-decoration: underline; }
+
+/* Foto-Knöpfe (Weltkarte und Rätsel) */
+.herobtns { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 16px; }
+.herobtns .printlink { margin-top: 0; }
+.go.photo { flex: none; min-height: 64px; padding: 0 28px; background: var(--ink); box-shadow: 0 6px 0 #000; }
+.go.photo:active { box-shadow: 0 3px 0 #000; }
+.photo.small { flex: none; display: grid; justify-items: center; align-content: center; gap: 0; width: 64px; height: 64px; border-radius: 18px;
+  background: var(--ink); color: #fff; font-weight: 800; font-size: 13px; line-height: 1; margin-right: 6px; }
+.photo.small svg { width: 28px; height: 28px; }
+.photo.small:disabled { opacity: .35; }
+
+/* Sucher: Kamerabild vollflächig, Rahmen für das A4-Blatt quer */
+.foto { position: fixed; inset: 0; background: #14122a; color: #fff; overflow: hidden; }
+.foto .feed { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.foto.cam-none .feed, .foto.cam-starting .feed { visibility: hidden; }
+.foto .dots { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.foto .dots circle { fill: var(--go); stroke: #fff; stroke-width: 4; }
+.guide { position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%); aspect-ratio: 297 / 210;
+  width: min(84vw, 62vh * 1.414); width: min(84vw, 62dvh * 1.414); pointer-events: none; }
+.guide span { position: absolute; width: 18%; height: 25%; border: 0 solid var(--sun); filter: drop-shadow(0 0 3px rgba(0,0,0,.6)); }
+.guide span:nth-child(1) { left: 0; top: 0; border-width: 7px 0 0 7px; border-top-left-radius: 14px; }
+.guide span:nth-child(2) { right: 0; top: 0; border-width: 7px 7px 0 0; border-top-right-radius: 14px; }
+.guide span:nth-child(3) { right: 0; bottom: 0; border-width: 0 7px 7px 0; border-bottom-right-radius: 14px; }
+.guide span:nth-child(4) { left: 0; bottom: 0; border-width: 0 0 7px 7px; border-bottom-left-radius: 14px; }
+.fbar { position: absolute; z-index: 2; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 14px;
+  padding: calc(12px + var(--safe-t)) max(3vw, 16px) 24px; background: linear-gradient(rgba(20,18,42,.75), transparent); }
+.fbar .round.ghost { background: rgba(255,255,255,.9); color: var(--ink); }
+.fbar small { font-weight: 800; color: #cfcbe8; font-size: 14px; }
+.fbar h1 { font-size: 32px; }
+.fbottom { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; display: grid; justify-items: center; gap: 10px;
+  padding: 36px max(3vw, 16px) calc(20px + var(--safe-b)); background: linear-gradient(transparent, rgba(20,18,42,.85) 40%); text-align: center; }
+.fmsg { margin: 0; font: 600 26px/1.2 Fredoka, sans-serif; max-width: 30ch; text-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.fhold { margin: 0; font-size: 17px; color: #cfcbe8; }
+.go.pickfoto { flex: none; margin-top: 6px; }
+.nocam { position: absolute; inset: 0; pointer-events: none; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 120px 24px 220px; text-align: center; }
+.nocamart { width: min(300px, 60vw); }
+.nocam p { margin: 0; font-size: 20px; max-width: 32ch; color: #e8e5fa; }
+.win.ask { color: var(--ink); }
+.win.ask h2 { font-size: 32px; line-height: 1.15; }
+.win.ask .go { font-size: 22px; white-space: nowrap; padding: 0 18px; }
+.codebadge.big { font-size: 40px; padding: 4px 18px; }
+
+/* Bestätigung: «Ich sehe N Karten» */
+.seen { min-height: 100%; display: flex; flex-direction: column; }
+.seenbody { flex: 1; width: 100%; max-width: 760px; margin: 0 auto; display: grid; align-content: start; gap: 14px;
+  padding: clamp(12px, 2vw, 28px) max(3vw, 16px) calc(20px + var(--safe-b)); }
+.seenbody h2 { font-size: clamp(34px, 5vw, 46px); text-align: center; }
+.seenprog ol { max-width: 520px; margin: 0 auto; gap: 10px; }
+.seenprog .hint { min-height: 0; }
+.seenprog li.empty { border-color: #8d88b8; }
+.seenprog .slotcard.none { background: transparent; }
+.qcard { background: #fff3c4; color: var(--ink); font: 600 48px Fredoka, sans-serif; border: 4px dashed #e0a800; box-shadow: none; }
+.seenprog li.err .slotcard { box-shadow: 0 0 0 4px #ff5d5d; animation: wobble .4s 2; }
+.hint.warn { color: #ffd23f; font-weight: 800; min-height: 0; margin-top: 0; }
+.seen .controls { flex-wrap: wrap; }
+.seen .controls .go { min-width: 240px; white-space: nowrap; }
+.seen .controls .go.alt { font-size: 22px; }
+@media (prefers-reduced-motion: reduce) { .seenprog li.err .slotcard { animation: none; } }
 
 @media (max-width: 900px), (orientation: portrait) {
   .board { max-height: 38vh; max-height: 38dvh; }

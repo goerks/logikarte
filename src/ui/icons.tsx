@@ -13,3 +13,9 @@ export const IconStar = ({ on }: { on: boolean }) => (
 export function Stars({ n, size = 'm' }: { n: number; size?: 's' | 'm' | 'l' }) {
   return <span class={`stars ${size}`} aria-label={`${n} von 3 Sternen`}>{[1, 2, 3].map((i) => <IconStar key={i} on={i <= n} />)}</span>;
 }
+export const IconCamera = () => (
+  <svg viewBox="0 0 24 24" {...P}><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h3L9 4.5h6L16.5 7h3A1.5 1.5 0 0 1 21 8.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z" /><circle cx="12" cy="13.5" r="3.8" /></svg>
+);
+export const IconImage = () => (
+  <svg viewBox="0 0 24 24" {...P}><rect x="3" y="4.5" width="18" height="15" rx="2" /><circle cx="8.5" cy="9.5" r="1.8" /><path d="m21 16-5-5-8.5 8.5" /></svg>
+);

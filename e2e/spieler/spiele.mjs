@@ -7,6 +7,7 @@
  * Aktionen:
  *   öffne              App neu öffnen (Startbildschirm)
  *   tippe:<Text>       Knopf antippen, dessen Name den Text enthält (z.B. "tippe:Karte vor legen", "tippe:Los")
+ *   foto:<pfad>        Foto über «Foto auswählen» wählen (im Sucher, z.B. "foto:test-fotos/w1-03-01.jpg")
  *   warte:<ms>         warten (z.B. bis Pip fertig gelaufen ist)
  *   schaue             Bildschirmfoto speichern und beschreiben
  *
@@ -45,7 +46,7 @@ async function beschreibe() {
   const text = async (sel) => (await page.locator(sel).allInnerTexts()).map((t) => t.trim()).filter(Boolean);
   log(`\n--- Bildschirm (${file}) ---`);
   for (const h of await text('h1, h2')) log(`Überschrift: ${h}`);
-  for (const t of await text('[role=status], .story p, .win p, .hero p')) log(`Text: ${t}`);
+  for (const t of await text('[role=status], .story p, .win p, .hero p, .nocam p, .hint.warn')) log(`Text: ${t}`);
   const buttons = await page.getByRole('button').all();
   const names = [];
   for (const b of buttons) {
@@ -67,6 +68,15 @@ try {
       if (!(await b.count())) { log(`! Keinen Knopf «${arg}» gefunden.`); await beschreibe(); break; }
       if (await b.isDisabled()) log(`! Knopf «${arg}» lässt sich gerade nicht drücken.`);
       else { await b.click(); log(`> getippt: ${arg}`); }
+    } else if (cmd === 'foto') {
+      const input = page.locator('input[type=file]');
+      if (!(await input.count())) { log('! Hier gibt es kein «Foto auswählen». Zuerst «tippe:Foto».'); await beschreibe(); break; }
+      if (!existsSync(arg)) { log(`! Foto «${arg}» gibt es nicht.`); break; }
+      await input.setInputFiles(arg);
+      log(`> Foto gewählt: ${arg}`);
+      // warten, bis die App das Foto angeschaut hat
+      await page.waitForFunction(() => !/Ich schaue mir das Foto an/.test(document.querySelector('[role=status]')?.textContent ?? ''), null, { timeout: 15000 })
+        .catch(() => log('! Die App schaut immer noch.'));
     } else if (cmd === 'warte') await page.waitForTimeout(Number(arg) || 1000);
     else if (cmd === 'schaue') await beschreibe();
     else log(`! Unbekannte Aktion «${a}»`);
