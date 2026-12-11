@@ -3,7 +3,7 @@ import type { Level } from '../core/level';
 import { key, type CardKind } from '../core/types';
 import { BoardArt } from '../ui/Board';
 import { CARD_LABEL, ICON } from '../ui/Card';
-import { CARD, CARD_GRID, CARD_SHEET, CORNER, LEVEL_MARKER, PAGE, puzzleLayout } from './layout';
+import { CARD, CARD_GRID, CARD_INSET, CARD_SHEET, CORNER, LEVEL_MARKER, PAGE, cornerCenters, puzzleLayout } from './layout';
 import { Marker } from './Marker';
 
 const COLOR: Record<CardKind, string> = { move: '#118ab2', turnL: '#ff8c42', turnR: '#7b5cd6', pick: '#ef476f' };
@@ -21,7 +21,7 @@ function Page({ children, label }: { children: preact.ComponentChildren; label: 
 
 /** Eine Karte, wie sie ausgeschnitten wird. x/y = linke obere Ecke. */
 export function PrintCard({ kind, x, y }: { kind: CardKind; x: number; y: number }) {
-  const m = CARD.marker, mx = x + (CARD.w - m) / 2, my = y + CARD.panel + (CARD.h - CARD.panel - m) / 2;
+  const m = CARD.marker, mx = x + (CARD.w - m) / 2, my = y + CARD.panel + (CARD.h - CARD_INSET - CARD.panel - m) / 2;
   return (
     <g class="pcard" data-card={kind}>
       <rect x={x + 0.6} y={y + 0.6} width={CARD.w - 1.2} height={CARD.h - 1.2} rx="2.4" fill="#fff" />
@@ -30,6 +30,7 @@ export function PrintCard({ kind, x, y }: { kind: CardKind; x: number; y: number
       <text x={x + CARD.w / 2} y={y + 22.6} text-anchor="middle" font-size="4" font-weight="800" fill="#fff">{CARD_LABEL[kind]}</text>
       <Marker id={CARD_MARKER[kind]} x={mx} y={my} size={m} />
       <rect x={x + 0.6} y={y + 0.6} width={CARD.w - 1.2} height={CARD.h - 1.2} rx="2.4" fill="none" stroke={COLOR[kind]} stroke-width="0.6" />
+      {/* Rand liegt bei 0.3–0.9 mm; der weisse Ruherand des Markers endet davor (layout.test.ts) */}
     </g>
   );
 }
@@ -65,9 +66,9 @@ export function CardSheet() {
 
 export function PuzzleSheet({ level }: { level: Level }) {
   const def = level.def, L = puzzleLayout(def), code = puzzleCode(def.id);
-  const cs = CORNER.size, ci = CORNER.inset;
-  const corners: [number, number][] = [[ci, ci], [PAGE.w - ci - cs, ci], [PAGE.w - ci - cs, PAGE.h - ci - cs], [ci, PAGE.h - ci - cs]];
-  const b = L.board;
+  const cs = CORNER.size;
+  const corners = cornerCenters().map(([x, y]) => [x - cs / 2, y - cs / 2]);
+  const b = L.board, pad = b.cell * 0.12; // Rahmen des Spielfelds: 12 von 100 Einheiten pro Zelle
   return (
     <Page label={`Rätselblatt ${code}`}>
       {corners.map(([x, y], i) => <Marker key={i} id={CORNER_MARKERS[i]} x={x} y={y} size={cs} />)}
@@ -78,7 +79,7 @@ export function PuzzleSheet({ level }: { level: Level }) {
         <p style="margin:0;font:4px/1.35 Nunito,sans-serif;color:#1d1a3a">{def.story}</p>
       </foreignObject>
 
-      <svg x={b.x} y={b.y} width={b.w} height={b.h} viewBox={`-12 -12 ${level.w * 100 + 24} ${level.h * 100 + 24}`}>
+      <svg x={b.x - pad} y={b.y - pad} width={b.w + 2 * pad} height={b.h + 2 * pad} viewBox={`-12 -12 ${level.w * 100 + 24} ${level.h * 100 + 24}`}>
         <BoardArt level={level} pip={{ x: level.start.x, y: level.start.y, angle: level.dir * 90 }} items={new Set(level.items.map(key))} mood="idle" />
       </svg>
 

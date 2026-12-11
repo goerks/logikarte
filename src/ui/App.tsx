@@ -7,7 +7,7 @@ import { LevelScreen } from './LevelScreen';
 import { MapScreen } from './MapScreen';
 
 /** Ansichten über die Adresse: #drucken, #w1-03 (Rätsel), sonst die Weltkarte. */
-const readHash = () => decodeURIComponent(location.hash.slice(1));
+const readHash = () => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; } };
 
 export function App() {
   const levels = useMemo(() => WORLD1.map(parseLevel), []);

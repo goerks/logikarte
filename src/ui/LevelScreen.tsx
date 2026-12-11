@@ -29,6 +29,7 @@ export function LevelScreen({ level, index, total, best, onBack, onNext, onWin }
   const [mood, setMood] = useState<Mood>('idle');
   const [done, setDone] = useState<Done | null>(null);
   const [bumpEdge, setBumpEdge] = useState(false);
+  const [missPick, setMissPick] = useState<number | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const pipRef = useRef(pip);
   pipRef.current = pip;
@@ -38,7 +39,7 @@ export function LevelScreen({ level, index, total, best, onBack, onNext, onWin }
   const reset = () => {
     clearTimeout(timer.current);
     setPip(startPip()); setItems(new Set(level.items.map(key)));
-    setActive(null); setErrAt(null); setMood('idle'); setDone(null); setPhase('edit');
+    setActive(null); setErrAt(null); setMissPick(null); setMood('idle'); setDone(null); setPhase('edit');
   };
 
   // Level wechselt: alles zurück auf Anfang.
@@ -54,7 +55,7 @@ export function LevelScreen({ level, index, total, best, onBack, onNext, onWin }
     const { events } = simulate(level, cardsToProgram(cards));
     setPhase('running');
     const ms = reduced() ? 260 : STEP_MS;
-    let i = 0;
+    let i = 0, miss: number | null = null;
     const tick = () => {
       const ev = events[i++];
       if (!ev) return;
@@ -65,6 +66,7 @@ export function LevelScreen({ level, index, total, best, onBack, onNext, onWin }
         case 'pick':
           if (ev.ok) setItems((s) => { const n = new Set(s); n.delete(key(ev.at)); return n; });
           setMood(ev.ok ? 'idle' : 'puzzled');
+          if (!ev.ok && miss === null && ev.src !== undefined) { miss = ev.src; setMissPick(miss); }
           break;
         case 'bump': {
           const p = pipRef.current, d = (((p.angle / 90) % 4) + 4) % 4;
@@ -74,6 +76,7 @@ export function LevelScreen({ level, index, total, best, onBack, onNext, onWin }
         }
         case 'done':
           setActive(null); setDone(ev); setPhase(ev.outcome);
+          if (ev.outcome === 'end' && ev.itemsLeft && miss !== null) setErrAt(miss);
           if (ev.outcome === 'win') { setMood('win'); onWin(cards.length <= def.best ? 3 : 2); }
           return;
       }
@@ -85,14 +88,15 @@ export function LevelScreen({ level, index, total, best, onBack, onNext, onWin }
   const hint = useMemo(() => {
     switch (phase) {
       case 'running': return 'Pip läuft …';
-      case 'bump': return `Autsch! Bei Karte ${(errAt ?? 0) + 1} läuft Pip ${bumpEdge ? 'aus dem Feld' : 'gegen einen Stein'}. Tippe auf die Karte, um sie wegzunehmen.`;
-      case 'end': return done?.atGoal && done.itemsLeft
-        ? 'Pip ist beim Stern, aber ein Apfel fehlt noch.'
-        : 'Die Karten sind fertig, aber Pip ist noch nicht beim Stern.';
+      case 'bump': return `Autsch! Bei Karte ${(errAt ?? 0) + 1} stösst Pip ${bumpEdge ? 'an den Rand' : 'an einen Stein'}. Schau, wohin seine Nase vorher gezeigt hat. Vielleicht ist schon eine Karte davor falsch.`;
+      case 'end':
+        if (done?.itemsLeft && missPick !== null) return `Bei Karte ${missPick + 1} lag unter Pip kein Apfel. Die Apfel-Karte wirkt nur, wenn Pip genau auf dem Apfel steht.`;
+        if (done?.itemsLeft) return 'Ein Apfel fehlt noch. Lege die Apfel-Karte, wenn Pip auf dem Apfel steht.';
+        return 'Die Karten sind fertig, aber Pip ist noch nicht beim Stern.';
       case 'limit': return 'Das Programm hört nicht mehr auf. Pip macht eine Pause.';
       default: return cards.length ? 'Fertig? Dann drücke auf «Los».' : 'Tippe unten auf eine Karte. Sie kommt in die Leiste.';
     }
-  }, [phase, errAt, bumpEdge, done, cards.length]);
+  }, [phase, errAt, bumpEdge, done, missPick, cards.length]);
 
   const slots = Array.from({ length: def.maxCards }, (_, i) => cards[i]);
   const running = phase === 'running';
@@ -100,8 +104,8 @@ export function LevelScreen({ level, index, total, best, onBack, onNext, onWin }
   return (
     <div class="level">
       <header class="bar">
-        <button class="round ghost" onClick={onBack} aria-label="Zur Karte"><IconBack /></button>
-        <span class="codebadge" aria-label={`Rätsel ${puzzleCode(def.id)}`}>{puzzleCode(def.id)}</span>
+        <button class="round ghost" onClick={onBack} aria-label="Zur Weltkarte"><IconBack /></button>
+        <span class="codebadge"><span class="sr">Rätsel </span>{puzzleCode(def.id)}</span>
         <div class="title">
           <small>Rätsel {index + 1} von {total}</small>
           <h1>{def.title}</h1>
@@ -160,7 +164,7 @@ export function LevelScreen({ level, index, total, best, onBack, onNext, onWin }
         <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="wintitle">
           <div class="win">
             <Stars n={stars} size="l" />
-            <h2 id="wintitle">Geschafft!</h2>
+            <h2 id="wintitle">{onNext ? 'Geschafft!' : `Welt ${puzzleCode(def.id).split('-')[0]} geschafft!`}</h2>
             <p>{stars === 3
               ? `Mit nur ${cards.length} Karten. Besser geht es nicht.`
               : `Mit ${cards.length} Karten. Es geht auch mit ${def.best}. Probierst du es?`}</p>
@@ -168,7 +172,8 @@ export function LevelScreen({ level, index, total, best, onBack, onNext, onWin }
               <button class="go alt" onClick={reset}><IconRetry /> Nochmal</button>
               {onNext && <button class="go" onClick={onNext}>Weiter <IconPlay /></button>}
             </div>
-            <button class="maplink" onClick={onBack}>Zur Karte</button>
+            {!onNext && <p class="worlddone">Du hast alle Rätsel gelöst. Pip ist satt und glücklich.</p>}
+            <button class="maplink" onClick={onBack}>Weltkarte ansehen</button>
           </div>
         </div>
       )}

@@ -6,7 +6,9 @@ import type { CardKind } from '../core/types';
  * Der Scanner rechnet das Foto über die Eckmarker in diese Koordinaten um und liest dann die Felder.
  */
 export const PAGE = { w: 297, h: 210 } as const; // A4 quer
-export const CARD = { w: 28, h: 36, panel: 25, marker: 8.5 } as const;
+export const CARD = { w: 28, h: 36, panel: 25, marker: 8 } as const;
+/** Kartenrand: Einzug plus Strichbreite in mm. */
+export const CARD_INSET = 0.9;
 export const SLOT = { w: 29, h: 37, cols: 5, rows: 3 } as const;
 export const MAX_SLOTS = SLOT.cols * SLOT.rows;
 export const CORNER = { size: 14, inset: 10 } as const; // Kantenlänge des schwarzen Quadrats, Abstand zum Blattrand
@@ -21,6 +23,7 @@ export function cornerCenters(): [number, number][] {
 }
 
 export interface PuzzleLayout {
+  /** Fläche der Spielfeld-Zellen (ohne grünen Rahmen); jede Zelle ist genau `cell` mm gross. */
   board: Rect & { cell: number };
   slots: Rect[];
   levelMarker: Rect;

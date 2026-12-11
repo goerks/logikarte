@@ -27,12 +27,12 @@ export function PrintScreen({ levels, onBack }: { levels: Level[]; onBack(): voi
   return (
     <div class="print">
       <header class="bar">
-        <button class="round ghost" onClick={onBack} aria-label="Zur Karte"><IconBack /></button>
+        <button class="round ghost" onClick={onBack} aria-label="Zur Weltkarte"><IconBack /></button>
         <div class="title"><small>Für Erwachsene</small><h1>Zum Ausdrucken</h1></div>
         <button class="go small" onClick={() => setPrinting(docs.map((d) => d.id))}>Alles drucken</button>
       </header>
       <section class="printhelp">
-        <p><strong>So klappt es:</strong> A4, Querformat, Skalierung 100 % («Tatsächliche Grösse»). Danach das Lineal auf dem Kartenbogen nachmessen: Es muss genau 10 cm lang sein, sonst kann die Kamera die Karten später schlecht lesen.</p>
+        <p><strong>So klappt es:</strong> A4, Querformat, Skalierung 100 % («Tatsächliche Grösse»). Danach das Lineal auf dem Kartenbogen nachmessen: Es muss genau 10 cm lang sein, sonst kann die Kamera die Karten später schlecht lesen. Die schwarz-weissen Quadrate sind für diese Kamera-Erkennung (ab der nächsten Version); bis dahin tippt das Kind die gelegten Karten in der App nach.</p>
       </section>
       <ul class="docs">
         {docs.map((d) => (

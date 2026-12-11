@@ -18,13 +18,13 @@ test('Welt 1 komplett durchspielen mit bester Lösung', async ({ page }) => {
       await expect(page.getByRole('button', { name: new RegExp(`^Rätsel ${puzzleCode(WORLD1[i + 1].id)}:.*gesperrt`) })).toBeDisabled();
     }
     await node.click();
-    await expect(page.getByLabel(`Rätsel ${code}`)).toBeVisible();
+    await expect(page.locator('.codebadge')).toHaveText(`Rätsel ${code}`);
     await lege(page, def.solution);
     await page.getByRole('button', { name: 'Los' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'Geschafft!' })).toBeVisible({ timeout: def.solution.length * 900 + 3000 });
     await expect(dialog.getByLabel('3 von 3 Sternen')).toBeVisible();
-    await page.getByRole('button', { name: 'Zur Karte' }).last().click();
+    await page.getByRole('button', { name: 'Weltkarte ansehen' }).click();
   }
   await expect(page.getByText(`${WORLD1.length * 3} von ${WORLD1.length * 3} Sternen`)).toBeVisible();
 });
@@ -43,6 +43,6 @@ test('Fortschritt bleibt nach Neustart der App erhalten', async ({ page }) => {
 
 test('Direktlink #w1-03 öffnet das Rätsel 1-3', async ({ page }) => {
   await page.goto('./#w1-03');
-  await expect(page.getByLabel('Rätsel 1-3')).toBeVisible();
+  await expect(page.locator('.codebadge')).toHaveText('Rätsel 1-3');
   await expect(page.getByRole('heading', { name: 'Steine im Weg' })).toBeVisible();
 });

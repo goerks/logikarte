@@ -10,7 +10,7 @@ export const WORLD1: LevelDef[] = [
   },
   {
     id: 'w1-02', title: 'Um die Ecke',
-    story: 'Der Stern liegt oben. Pip muss sich unterwegs einmal nach links drehen.',
+    story: 'Der Stern liegt oben. Pip muss sich einmal nach links drehen. Links und rechts sind von Pip aus gesehen: Der orange Pfeil zeigt Pips linke Seite.',
     grid: ['...G..', '......', 'S.....', '......'],
     dir: 'E', cards: ['move', 'turnL', 'turnR'], maxCards: 9, best: 6, solution: 'FFFLFF'
   },

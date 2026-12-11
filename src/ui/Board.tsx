@@ -46,10 +46,25 @@ function Star({ x, y }: { x: number; y: number }) {
   );
 }
 
-export interface BoardProps { level: Level; pip: PipView; items: Set<string>; mood: Mood }
+export interface BoardProps { level: Level; pip: PipView; items: Set<string>; mood: Mood; hints?: boolean }
+
+/**
+ * Kleine Pfeile links und rechts von Pip, in den Farben der Karten «links» (orange) und «rechts» (violett).
+ * Sie drehen sich mit ihm, damit Kinder links und rechts aus Pips Sicht sehen.
+ */
+function TurnHints() {
+  const chip = (y: number, color: string, label: string) => (
+    <g class="turnhint" aria-label={label}>
+      <circle cx="-2" cy={y} r="12" fill={color} stroke="#fff" stroke-width="3" />
+      <path d={`M-2 ${y - Math.sign(y) * 4}v${Math.sign(y) * 8}m-4.5 ${-Math.sign(y) * 4.5}l4.5 ${Math.sign(y) * 4.5}l4.5 ${-Math.sign(y) * 4.5}`}
+        stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+  );
+  return <g>{chip(-40, '#ff8c42', 'links')}{chip(40, '#7b5cd6', 'rechts')}</g>;
+}
 
 /** Spielfeld-Inhalt ohne äusseres SVG, damit es auch auf Druckblättern verwendet werden kann. */
-export function BoardArt({ level, pip, items, mood }: BoardProps) {
+export function BoardArt({ level, pip, items, mood, hints = true }: BoardProps) {
   const cells = [];
   for (let y = 0; y < level.h; y++)
     for (let x = 0; x < level.w; x++)
@@ -63,6 +78,7 @@ export function BoardArt({ level, pip, items, mood }: BoardProps) {
       {[...level.rocks].map((k) => { const [x, y] = k.split(',').map(Number); return <Rock key={k} x={x} y={y} />; })}
       {level.items.filter((p) => items.has(key(p))).map((p) => <Apple key={key(p)} {...p} />)}
       <g class="pip" style={{ transform: `translate(${pip.x * S + 50}px, ${pip.y * S + 50}px) rotate(${pip.angle}deg)` }}>
+        {hints && <TurnHints />}
         <g class={`mood ${mood}`}><Pip apples={level.items.length - items.size} /></g>
       </g>
     </g>

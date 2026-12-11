@@ -1,0 +1,282 @@
+import { expect, test, type Page } from '@playwright/test';
+import { WORLD1 } from '../src/content/world1';
+import { CARD_MARKER, CORNER_MARKERS, decodeGrid, levelMarker, puzzleCode } from '../src/core/codes';
+import { CARD, CARD_GRID, CORNER, LEVEL_MARKER, SLOT } from '../src/print/layout';
+import { CARD_LABEL } from '../src/ui/Card';
+import { frisch, lege } from './helfer/spiel';
+
+/**
+ * Prüfung M2: Ergänzungen zu drucken/durchspielen/offline für K1–K9, gemessen am gedruckten Blatt
+ * (Druckmedium, 1 mm = 96/25.4 CSS-Pixel), sowie Grenzfälle aus der QS-Rolle.
+ */
+const MM = 96 / 25.4;
+const TOL = 0.5; // K7: ±0.5 mm
+const DIRS: Record<string, number> = { E: 0, S: 90, W: 180, N: 270 };
+
+async function druckvorschau(page: Page, knopf: string | RegExp) {
+  await page.addInitScript(() => {
+    (window as unknown as { __prints: number }).__prints = 0;
+    window.print = () => { (window as unknown as { __prints: number }).__prints++; };
+  });
+  await page.goto('./#drucken');
+  await page.getByRole('button', { name: knopf }).click();
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.printroot .page').first()).toBeVisible();
+}
+
+/** Liest alle Marker im Druckbereich als 8×8-Raster zurück, so wie die Kamera sie sähe (aus den schwarzen Zellen). */
+async function leseMarker(page: Page) {
+  return page.locator('.printroot .marker').evaluateAll((els) => els.map((g) => {
+    const white = g.querySelector('rect')!;
+    const cells = [...g.querySelectorAll('g rect')];
+    const size = (Number(white.getAttribute('width')) * 8) / 10, c = size / 8;
+    const x0 = Number(white.getAttribute('x')) + c, y0 = Number(white.getAttribute('y')) + c;
+    const grid = Array.from({ length: 8 }, () => Array(8).fill(false) as boolean[]);
+    for (const r of cells) grid[Math.round((Number(r.getAttribute('y')) - y0) / c)][Math.round((Number(r.getAttribute('x')) - x0) / c)] = true;
+    const box = g.querySelector('g')!.getBoundingClientRect();
+    return { id: Number(g.getAttribute('data-marker')), grid, w: box.width, h: box.height };
+  }));
+}
+
+const drehe = (g: boolean[][]) => g[0].map((_, i) => g.map((row) => row[i]).reverse());
+
+test.describe('K1 Drucken', () => {
+  test('jedes Blatt einzeln druckbar: genau eine Seite, das richtige Blatt, Druckdialog wird geöffnet', async ({ page }) => {
+    await druckvorschau(page, 'Kartenbogen drucken');
+    await expect(page.locator('.printroot .page')).toHaveCount(1);
+    await expect(page.locator('.printroot svg.sheet')).toHaveAttribute('aria-label', 'Kartenbogen');
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __prints: number }).__prints)).toBe(1);
+    for (const def of WORLD1) {
+      await page.emulateMedia({ media: 'screen' });
+      const code = puzzleCode(def.id);
+      await page.getByRole('button', { name: new RegExp(`^Rätsel ${code} .* drucken$`) }).click();
+      await page.emulateMedia({ media: 'print' });
+      await expect(page.locator('.printroot .page')).toHaveCount(1);
+      await expect(page.locator('.printroot svg.sheet')).toHaveAttribute('aria-label', `Rätselblatt ${code}`);
+    }
+  });
+
+  test('Seitengrösse aus dem CSS ist A4 quer (auch wenn das iPad hochkant gehalten wird)', async ({ page }) => {
+    await druckvorschau(page, 'Alles drucken');
+    const pdf = (await page.pdf({ preferCSSPageSize: true, printBackground: true })).toString('latin1');
+    const boxes = [...pdf.matchAll(/\/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)\s*\]/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    expect(boxes.length).toBe(1 + WORLD1.length);
+    const PT = 72 / 25.4;
+    for (const [w, h] of boxes) {
+      expect(Math.abs(w / PT - 297)).toBeLessThan(1);
+      expect(Math.abs(h / PT - 210)).toBeLessThan(1);
+    }
+  });
+});
+
+test.describe('K2/K7 Kartenbogen', () => {
+  test.beforeEach(async ({ page }) => druckvorschau(page, 'Kartenbogen drucken'));
+
+  test('36 Karten mit Wort, Symbol und Kartenmarker; Schneidlinien im Raster 28 × 36 mm', async ({ page }) => {
+    const root = page.locator('.printroot');
+    await expect(root.locator('.pcard')).toHaveCount(36);
+    for (const kind of Object.keys(CARD_MARKER) as (keyof typeof CARD_MARKER)[]) {
+      const cards = root.locator(`.pcard[data-card="${kind}"]`);
+      const n = await cards.count();
+      for (let i = 0; i < n; i++) {
+        await expect(cards.nth(i).locator('text')).toHaveText(CARD_LABEL[kind]);
+        await expect(cards.nth(i).locator('svg')).toHaveCount(1); // Symbol
+      }
+    }
+    const lines = await root.locator('g[stroke-dasharray] line').evaluateAll((ls) => ls.map((l) => {
+      const r = l.getBoundingClientRect();
+      return { v: r.height > r.width, pos: r.height > r.width ? r.x + r.width / 2 : r.y + r.height / 2 };
+    }));
+    const xs = lines.filter((l) => l.v).map((l) => l.pos).sort((a, b) => a - b);
+    const ys = lines.filter((l) => !l.v).map((l) => l.pos).sort((a, b) => a - b);
+    expect(xs.length).toBe(CARD_GRID.cols + 1);
+    expect(ys.length).toBe(CARD_GRID.rows + 1);
+    for (let i = 1; i < xs.length; i++) expect(Math.abs((xs[i] - xs[i - 1]) / MM - CARD.w)).toBeLessThan(TOL);
+    for (let i = 1; i < ys.length; i++) expect(Math.abs((ys[i] - ys[i - 1]) / MM - CARD.h)).toBeLessThan(TOL);
+  });
+
+  test('Prüflineal ist 100 mm lang und Kartenmarker 8.5 mm', async ({ page }) => {
+    const ruler = await page.locator('.printroot .ruler line').first().boundingBox();
+    expect(Math.abs(ruler!.width / MM - 100)).toBeLessThan(TOL);
+    for (const m of await leseMarker(page)) {
+      expect(Math.abs(m.w / MM - CARD.marker), `Marker ${m.id}`).toBeLessThan(TOL);
+      expect(Math.abs(m.h / MM - CARD.marker), `Marker ${m.id}`).toBeLessThan(TOL);
+    }
+  });
+});
+
+test.describe('K3/K6/K7 Rätselblätter', () => {
+  test.beforeEach(async ({ page }) => druckvorschau(page, 'Alles drucken'));
+
+  test('jedes Blatt: Code, Titel, Aufgabe, erlaubte Karten, Pip in Startrichtung, maxCards Felder', async ({ page }) => {
+    for (const def of WORLD1) {
+      const code = puzzleCode(def.id);
+      const sheet = page.getByRole('img', { name: `Rätselblatt ${code}` });
+      await expect(sheet.locator('.pcode')).toHaveText(code);
+      await expect(sheet.getByText(def.title, { exact: true })).toHaveCount(1);
+      await expect(sheet.getByText(def.story)).toHaveCount(1);
+      for (const k of def.cards) await expect(sheet.locator('text', { hasText: new RegExp(`^${CARD_LABEL[k]}$`) })).toHaveCount(1);
+      await expect(sheet.locator('.pslot')).toHaveCount(def.maxCards);
+      await expect(sheet.locator('.pslot text')).toHaveText(Array.from({ length: def.maxCards }, (_, i) => String(i + 1)));
+      await expect(sheet.locator('g.pip')).toHaveAttribute('style', new RegExp(`rotate\\(${DIRS[def.dir]}deg\\)`));
+    }
+  });
+
+  test('Felder sind kartengross (28 × 36 mm sichtbar, Raster 29 × 37 mm), Marker 14 und 16 mm', async ({ page }) => {
+    const slots = await page.locator('.printroot .pslot rect').evaluateAll((rs) => rs.map((r) => r.getBoundingClientRect()).map((b) => ({ x: b.x, y: b.y, w: b.width, h: b.height })));
+    for (const s of slots) {
+      expect(Math.abs(s.w / MM - CARD.w)).toBeLessThan(TOL);
+      expect(Math.abs(s.h / MM - CARD.h)).toBeLessThan(TOL);
+    }
+    // Abstand benachbarter Felder auf dem ersten Blatt
+    expect(Math.abs((slots[1].x - slots[0].x) / MM - SLOT.w)).toBeLessThan(TOL);
+    expect(Math.abs((slots[5].y - slots[0].y) / MM - SLOT.h)).toBeLessThan(TOL);
+    const markers = (await leseMarker(page)).filter((m) => !Object.values(CARD_MARKER).includes(m.id));
+    for (const m of markers) {
+      const soll = (CORNER_MARKERS as readonly number[]).includes(m.id) ? CORNER.size : LEVEL_MARKER;
+      expect(Math.abs(m.w / MM - soll), `Marker ${m.id}`).toBeLessThan(TOL);
+      expect(Math.abs(m.h / MM - soll), `Marker ${m.id}`).toBeLessThan(TOL);
+    }
+  });
+
+  test('alle gedruckten Marker lassen sich in jeder Drehung zurücklesen und sind eindeutig', async ({ page }) => {
+    const markers = await leseMarker(page);
+    expect(markers.length).toBe(36 + WORLD1.length * 5);
+    for (const m of markers) {
+      let g = m.grid;
+      for (let r = 0; r < 4; r++) {
+        expect(decodeGrid(g)?.marker, `Marker ${m.id}, Drehung ${r * 90}°`).toBe(m.id);
+        g = drehe(g);
+      }
+    }
+    const levelIds = markers.filter((m) => m.id >= 32).map((m) => m.id);
+    expect(levelIds).toEqual(WORLD1.map((d) => levelMarker(d.id)));
+  });
+});
+
+test.describe('K4/K5 Code in der App', () => {
+  test('derselbe Code auf Weltkarte, im Rätselkopf und per Direktlink für jedes Rätsel', async ({ page }) => {
+    await frisch(page);
+    for (const def of WORLD1) {
+      const code = puzzleCode(def.id);
+      await expect(page.getByRole('button', { name: new RegExp(`^Rätsel ${code}:`) })).toHaveText(code);
+    }
+    for (const def of WORLD1) {
+      const code = puzzleCode(def.id);
+      await page.goto(`./#${def.id}`);
+      await expect(page.getByLabel(`Rätsel ${code}`)).toHaveText(code);
+      await expect(page.getByRole('heading', { level: 1, name: def.title })).toBeVisible();
+    }
+  });
+});
+
+test.describe('K9 Pip schaut in Laufrichtung', () => {
+  test('nach jeder Drehung zeigt Pip in die neue Richtung', async ({ page }) => {
+    await frisch(page);
+    await page.goto('./#w1-02');
+    const pip = page.locator('svg.board g.pip');
+    await expect(pip).toHaveAttribute('style', /rotate\(0deg\)/);
+    await lege(page, 'RRLLL');
+    await page.getByRole('button', { name: 'Los' }).click();
+    for (const deg of [90, 180, 90, 0, -90]) await expect(pip).toHaveAttribute('style', new RegExp(`rotate\\(${deg}deg\\)`), { timeout: 3000 });
+  });
+});
+
+test.describe('Grenzfälle', () => {
+  test.beforeEach(async ({ page }) => {
+    await frisch(page);
+    await page.evaluate(() => localStorage.setItem('logikarte.progress.v1', JSON.stringify({ 'w1-01': 3 })));
+  });
+
+  test('volle Leiste: weitere Karten werden nicht angenommen, Kartenknöpfe gesperrt, Lösung läuft trotzdem', async ({ page }) => {
+    await page.goto('./#w1-05');
+    const def = WORLD1[4];
+    await lege(page, def.solution);
+    await lege(page, 'FFF');
+    await expect(page.locator('.prog .slotcard')).toHaveCount(def.maxCards);
+    for (const b of await page.getByRole('region', { name: 'Karten' }).getByRole('button').all()) await expect(b).toBeDisabled();
+    await page.getByRole('button', { name: 'Letzte Karte weg' }).click();
+    await expect(page.getByRole('button', { name: 'Karte vor legen' })).toBeEnabled();
+  });
+
+  test('schnelles Mehrfachtippen auf «Los» startet Pip nur einmal', async ({ page }) => {
+    await page.goto('./#w1-02');
+    await lege(page, WORLD1[1].solution);
+    const box = (await page.getByRole('button', { name: 'Los' }).boundingBox())!;
+    for (let i = 0; i < 4; i++) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.getByRole('heading', { name: 'Geschafft!' })).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(1500); // eine zweite Abspiel-Kette würde Pip weiterdrehen
+    await expect(page.locator('svg.board g.pip')).toHaveAttribute('style', /translate\(350px, 50px\) rotate\(-90deg\)/);
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+  });
+
+  test('mitten im Ablauf zur Karte: kein Stern, kein Dialog, Rätsel startet danach frisch', async ({ page }) => {
+    await page.goto('./#w1-02');
+    await lege(page, WORLD1[1].solution);
+    await page.getByRole('button', { name: 'Los' }).click();
+    await page.waitForTimeout(800);
+    await page.getByRole('button', { name: 'Zur Karte' }).click();
+    await page.waitForTimeout(5000);
+    await expect(page.getByText('3 von 15 Sternen')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.getByRole('button', { name: /^Rätsel 1-2:/ }).click();
+    await expect(page.locator('.prog .slotcard')).toHaveCount(0);
+    await expect(page.locator('svg.board g.pip')).toHaveAttribute('style', /translate\(50px, 250px\) rotate\(0deg\)/);
+  });
+
+  test('mitten im Ablauf anderes Rätsel per Adresse: alter Ablauf stoppt', async ({ page }) => {
+    await page.goto('./#w1-01');
+    await lege(page, 'FFF');
+    await page.getByRole('button', { name: 'Los' }).click();
+    await page.waitForTimeout(700);
+    await page.evaluate(() => { location.hash = 'w1-02'; });
+    await expect(page.getByLabel('Rätsel 1-2')).toBeVisible();
+    await page.waitForTimeout(3000);
+    await expect(page.locator('svg.board g.pip')).toHaveAttribute('style', /translate\(50px, 250px\) rotate\(0deg\)/);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('ohne Speicher (privater Modus) startet und spielt die App', async ({ page }) => {
+    const fehler: string[] = [];
+    page.on('pageerror', (e) => fehler.push(e.message));
+    await page.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('verboten', 'SecurityError'); } }); });
+    await page.goto('./');
+    await page.getByRole('button', { name: /^Rätsel 1-1:/ }).click();
+    await lege(page, 'FFF');
+    await page.getByRole('button', { name: 'Los' }).click();
+    await expect(page.getByRole('heading', { name: 'Geschafft!' })).toBeVisible({ timeout: 8000 });
+    expect(fehler).toEqual([]);
+  });
+
+  test('reduzierte Bewegung: Rätsel lässt sich lösen', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('./#w1-02');
+    await lege(page, WORLD1[1].solution);
+    await page.getByRole('button', { name: 'Los' }).click();
+    await expect(page.getByRole('heading', { name: 'Geschafft!' })).toBeVisible({ timeout: 5000 });
+  });
+
+  test('Sieg-Dialog: Knöpfe gross genug', async ({ page }) => {
+    await page.goto('./#w1-02');
+    await lege(page, WORLD1[1].solution);
+    await page.getByRole('button', { name: 'Los' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('heading', { name: 'Geschafft!' })).toBeVisible({ timeout: 8000 });
+    for (const b of await dialog.getByRole('button').all()) {
+      const box = (await b.boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test('«Los» ist bei leerer und voller Leiste ohne Scrollen erreichbar', async ({ page }, info) => {
+    // Bekannter Fehler (Bericht M2-pruefung, F1): im Hochformat liegt «Los» unter dem Bildschirmrand.
+    test.fail(info.project.name.includes('hoch'), 'F1: «Los» im Hochformat unterhalb des sichtbaren Bereichs');
+    const vh = page.viewportSize()!.height;
+    for (const def of WORLD1) {
+      await page.goto(`./#${def.id}`);
+      await lege(page, 'F'.repeat(def.maxCards));
+      const box = (await page.getByRole('button', { name: 'Los' }).boundingBox())!;
+      expect(box.y + box.height, `${def.id}`).toBeLessThanOrEqual(vh);
+    }
+  });
+});
