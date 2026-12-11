@@ -15,7 +15,7 @@ Läuft als PWA: installierbar, offline nutzbar, keine Fotos verlassen das Gerät
 | M0 | Gerüst, PWA, Tests, automatisches Deployment | fertig |
 | M1 | Spielkern, Bühne mit Pip, Welt 1 mit 5 Rätseln, Karten antippen | fertig |
 | M2 | Druckmaterial: Kartenbogen mit Markern, Rätselblätter, Rätsel-Codes, Pip als Igel | fertig, Familien-Spieltest offen |
-| M3 | Foto und Erkennung | offen |
+| M3 | Foto und Erkennung: Sucher, Erkennung auf dem Gerät, Bestätigung «Ich sehe N Karten» | fertig, Test mit echten Fotos offen |
 | M4–M7 | Design und Klang, Schleifen, Stecksystem, Funktionen und Variablen | offen |
 
 Druckmaterial: in der App «Karten und Rätsel ausdrucken» (A4 quer, 100 %). Codes: [docs/codes.md](docs/codes.md).

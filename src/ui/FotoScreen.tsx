@@ -24,12 +24,18 @@ const CORNER_NAME = ['oben links', 'oben rechts', 'unten rechts', 'unten links']
 
 export const HOLD_HINT = 'Halte das iPad ruhig über das ganze Blatt.';
 
-/** Was das Kind über ein Bild hören soll (Warnungen kindgerecht). */
-export function scanMessage(r: ScanResult, known: (id: string) => boolean): string {
+/**
+ * Was das Kind über ein Bild hören soll (Warnungen kindgerecht).
+ * `live`: im Kamera-Sucher (dort darf «Halte noch kurz still» kommen), sonst ein gewähltes Foto.
+ */
+export function scanMessage(r: ScanResult, known: (id: string) => boolean, live = true): string {
   const w = r.warnings;
+  if (w.some((x) => x.kind === 'cardSheet')) return 'Das ist der Kartenbogen. Fotografiere das Rätselblatt mit deinen Karten.';
   if (w.some((x) => x.kind === 'noSheet')) return 'Ich finde kein Rätselblatt. Ist das ganze Blatt im Bild?';
   const miss = w.find((x) => x.kind === 'missingCorner');
-  if (miss && miss.kind === 'missingCorner' && miss.corners.length) {
+  if (miss && miss.kind === 'missingCorner') {
+    // leere Liste: Ecken gefunden, passen aber nicht zusammen (zu schräg, unscharf)
+    if (!miss.corners.length) return 'Das Blatt ist zu schräg oder unscharf. Probiere es nochmal von oben.';
     const names = miss.corners.map((c) => CORNER_NAME[c]);
     return names.length === 1
       ? `Ich sehe die Ecke ${names[0]} nicht.`
@@ -37,8 +43,14 @@ export function scanMessage(r: ScanResult, known: (id: string) => boolean): stri
   }
   if (w.some((x) => x.kind === 'noLevel') || !r.levelId) return 'Ich sehe nicht, welches Rätsel das ist. Ist das Quadrat unten in der Mitte frei?';
   if (w.some((x) => x.kind === 'unknownLevel') || !known(r.levelId)) return 'Dieses Rätselblatt kenne ich nicht. Ist es aus dieser App gedruckt?';
-  return 'Gut so! Halte noch kurz still …';
+  if (live) return 'Gut so! Halte noch kurz still …';
+  return 'Ich kann die Felder nicht lesen. Probiere es nochmal von oben.';
 }
+
+/** Ein gewähltes Foto reicht für die Bestätigung: bekanntes Rätsel und gelesene Felder. */
+const usable = (r: ScanResult, known: (id: string) => boolean) =>
+  !!r.levelId && known(r.levelId) && r.slots.length > 0 &&
+  !r.warnings.some((w) => w.kind === 'noSheet' || w.kind === 'cardSheet' || w.kind === 'unknownLevel');
 
 /** Bild ist brauchbar für den Mehrheitsentscheid: alle Ecken und ein bekanntes Rätsel. */
 const complete = (r: ScanResult, known: (id: string) => boolean) =>
@@ -72,6 +84,7 @@ async function loadFile(file: File, canvas: HTMLCanvasElement): Promise<ScanImag
 type View = { v: 'live' } | { v: 'ask'; result: ScanResult } | { v: 'seen'; result: ScanResult };
 type Cam = 'starting' | 'on' | 'none';
 interface Overlay { w: number; h: number; corners: ([number, number] | null)[] }
+interface Size { w: number; h: number }
 
 interface Props {
   levels: Level[];
@@ -91,11 +104,17 @@ export function FotoScreen({ levels, current, onBack, onRun }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const scanner = useRef<Scanner | null>(null);
+  const [vsize, setVsize] = useState<Size | null>(null); // Grösse des Kamerabilds (für Rahmen und Eckpunkte)
+  const [restart, setRestart] = useState(0);              // erhöhen = Kamera neu starten
+  const busyRef = useRef(false);                          // gewähltes Foto in Arbeit: Kamera-Schleife pausiert
+  const doneRef = useRef(false);                          // Ergebnis schon gezeigt: kein zweites finish
+  const alive = useRef(true);
 
   const known = (id: string) => levels.some((l) => l.def.id === id);
   const getCanvas = () => (canvas.current ??= document.createElement('canvas'));
   const scan = (img: ScanImage): Promise<ScanResult> => {
-    const fake = window.__logikarteScanResult;
+    // Test-Haken: wirkt nur in automatisierten Browsern (Playwright setzt navigator.webdriver), nie auf dem iPad.
+    const fake = navigator.webdriver ? window.__logikarteScanResult : undefined;
     if (fake) return Promise.resolve(structuredClone(fake));
     const sc = (scanner.current ??= createScanner());
     // Antwortet die Erkennung nicht (z.B. Worker abgestürzt), nicht ewig warten: neu starten.
@@ -108,16 +127,23 @@ export function FotoScreen({ levels, current, onBack, onRun }: Props) {
     });
   };
 
-  // Erkennung nur so lange wie der Sucher offen ist.
-  useEffect(() => () => { scanner.current?.dispose(); scanner.current = null; }, []);
+  // Erkennung nur so lange wie der Sucher offen ist; Bildspeicher sofort frei geben.
+  useEffect(() => () => {
+    alive.current = false;
+    scanner.current?.dispose(); scanner.current = null;
+    if (canvas.current) { canvas.current.width = 0; canvas.current.height = 0; canvas.current = null; }
+  }, []);
 
   const finish = (r: ScanResult) => {
+    if (doneRef.current || !alive.current) return;
+    doneRef.current = true;
     setMsg(HOLD_HINT);
+    setOverlay(null);
     if (current && r.levelId !== current.def.id) setView({ v: 'ask', result: r });
     else setView({ v: 'seen', result: r });
   };
 
-  // Kamera: läuft nur im Sucher, wird beim Verlassen und nach dem Erkennen immer gestoppt.
+  // Kamera: läuft nur im Sucher, wird beim Verlassen, nach dem Erkennen und im Hintergrund immer gestoppt.
   useEffect(() => {
     if (view.v !== 'live') return;
     let stopped = false, timer: number | undefined, stream: MediaStream | null = null;
@@ -126,18 +152,19 @@ export function FotoScreen({ levels, current, onBack, onRun }: Props) {
     const stop = () => {
       stopped = true;
       clearTimeout(timer);
-      stream?.getTracks().forEach((t) => t.stop());
+      stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
       if (el) el.srcObject = null;
     };
 
     const loop = async () => {
       if (stopped || !el) return;
-      const img = toScanImage(el, el.videoWidth, el.videoHeight, getCanvas());
+      // Während ein gewähltes Foto geprüft wird, keine Kamerabilder (ein Bild gleichzeitig).
+      const img = busyRef.current ? null : toScanImage(el, el.videoWidth, el.videoHeight, getCanvas());
       if (img) {
         const size = { w: img.width, h: img.height };
         try {
           const r = await scan(img);
-          if (stopped) return;
+          if (stopped || busyRef.current || doneRef.current) return void (timer = window.setTimeout(loop, FRAME_MS));
           setOverlay({ ...size, corners: r.corners });
           setMsg(scanMessage(r, known));
           if (complete(r, known)) {
@@ -147,7 +174,7 @@ export function FotoScreen({ levels, current, onBack, onRun }: Props) {
           }
         } catch { /* einzelnes Bild verloren: einfach weiter */ }
       }
-      timer = window.setTimeout(loop, FRAME_MS);
+      if (!stopped) timer = window.setTimeout(loop, FRAME_MS);
     };
 
     (async () => {
@@ -163,45 +190,55 @@ export function FotoScreen({ levels, current, onBack, onRun }: Props) {
         return;
       }
       if (stopped) { stream.getTracks().forEach((t) => t.stop()); return; }
+      // Kamera bricht ab (z.B. andere App braucht sie): ehrlich zeigen, beim Zurückkommen neu versuchen.
+      stream.getVideoTracks().forEach((t) => { t.onended = () => { if (!stopped) { stop(); setCam('none'); setOverlay(null); } }; });
       el.srcObject = stream;
       await el.play().catch(() => undefined);
       if (stopped) return;
+      setVsize({ w: el.videoWidth, h: el.videoHeight });
+      el.onresize = () => setVsize({ w: el.videoWidth, h: el.videoHeight }); // iPad gedreht
       setCam('on');
       timer = window.setTimeout(loop, FRAME_MS);
     })();
 
-    // App in den Hintergrund: Kamera sofort frei geben.
-    const onHide = () => { if (document.visibilityState === 'hidden') { stop(); setCam('none'); } };
-    document.addEventListener('visibilitychange', onHide);
-    return () => { document.removeEventListener('visibilitychange', onHide); stop(); };
-  }, [view.v]);
+    // App in den Hintergrund: Kamera sofort frei geben. Wieder sichtbar: neu starten.
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') { if (!stopped) { stop(); setCam('none'); setOverlay(null); } }
+      else if (stopped && !doneRef.current) setRestart((n) => n + 1);
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { document.removeEventListener('visibilitychange', onVis); if (el) el.onresize = null; stop(); };
+  }, [view.v, restart]);
 
   const onFile = async () => {
     const input = fileInput.current;
     const file = input?.files?.[0];
     if (!input || !file) return;
     input.value = ''; // dasselbe Foto darf nochmals gewählt werden
+    busyRef.current = true;
     setBusy(true);
     setMsg('Ich schaue mir das Foto an …');
     try {
       const img = await loadFile(file, getCanvas());
       if (!img) throw new Error('leer');
       const r = await scan(img);
+      if (!alive.current || doneRef.current) return;
       setOverlay(null);
-      if (r.levelId && known(r.levelId) && !r.warnings.some((w) => w.kind === 'noSheet')) finish(vote([r]));
-      else setMsg(scanMessage(r, known));
+      if (usable(r, known)) finish(vote([r]));
+      else setMsg(scanMessage(r, known, false));
     } catch {
-      setMsg('Mit diesem Foto hat es nicht geklappt. Probiere es nochmal.');
+      if (alive.current && !doneRef.current) setMsg('Mit diesem Foto hat es nicht geklappt. Probiere es nochmal.');
     } finally {
-      setBusy(false);
+      busyRef.current = false;
+      if (alive.current) setBusy(false);
     }
   };
 
-  const retry = () => { setMsg(HOLD_HINT); setOverlay(null); setView({ v: 'live' }); };
+  const retry = () => { doneRef.current = false; setMsg(HOLD_HINT); setOverlay(null); setView({ v: 'live' }); };
 
   if (view.v === 'seen') {
     const level = levels.find((l) => l.def.id === view.result.levelId)!;
-    return <SeenScreen level={level} result={view.result} onBack={onBack} onRetry={retry}
+    return <SeenScreen key={view.result.levelId} level={level} result={view.result} onBack={onBack} onRetry={retry}
       onRun={(cards) => onRun(level.def.id, cards)} />;
   }
 
@@ -211,12 +248,14 @@ export function FotoScreen({ levels, current, onBack, onRun }: Props) {
   return (
     <div class={`foto cam-${cam}`}>
       <video ref={video} class="feed" muted playsInline autoPlay aria-hidden="true" />
-      {cam === 'on' && overlay && (
-        <svg class="dots" viewBox={`0 0 ${overlay.w} ${overlay.h}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          {overlay.corners.map((c, i) => c && <circle key={i} cx={c[0]} cy={c[1]} r={Math.max(overlay.w, overlay.h) / 70} />)}
+      {cam === 'on' && view.v === 'live' && vsize && (
+        <svg class="dots" viewBox={`0 0 ${vsize.w} ${vsize.h}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <Guide w={vsize.w} h={vsize.h} />
+          {overlay && overlay.corners.map((c, i) => c && (
+            <circle key={i} cx={(c[0] * vsize.w) / overlay.w} cy={(c[1] * vsize.h) / overlay.h} r={Math.max(vsize.w, vsize.h) / 70} />
+          ))}
         </svg>
       )}
-      {cam === 'on' && <div class="guide" aria-hidden="true"><span /><span /><span /><span /></div>}
 
       <header class="fbar">
         <button class="round ghost" onClick={onBack} aria-label={current ? 'Zurück zum Rätsel' : 'Zur Weltkarte'}><IconBack /></button>
@@ -235,7 +274,7 @@ export function FotoScreen({ levels, current, onBack, onRun }: Props) {
             <rect x="58" y="34" width="14" height="18" rx="3" fill="#ff8c42" />
             <rect x="76" y="34" width="14" height="18" rx="3" fill="#7b5cd6" opacity=".35" />
           </svg>
-          <p>Die Kamera ist hier nicht offen. Mach ein Foto vom ganzen Blatt und wähle es aus.</p>
+          <p>Hier gibt es keine Kamera. Du kannst ein Foto auswählen.</p>
         </div>
       )}
 
@@ -263,4 +302,15 @@ export function FotoScreen({ levels, current, onBack, onRun }: Props) {
       )}
     </div>
   );
+}
+
+/** Rahmen-Hilfe im Kamerabild: Ecken eines A4-Blatts quer, mittig, 80 % des Bildes. */
+function Guide({ w, h }: Size) {
+  const gw = Math.min(w * 0.8, h * 0.8 * (297 / 210)), gh = gw * (210 / 297);
+  const x = (w - gw) / 2, y = (h - gh) / 2, a = gw * 0.16, sw = Math.max(w, h) / 160;
+  const d = [
+    `M${x} ${y + a}V${y}H${x + a}`, `M${x + gw - a} ${y}H${x + gw}V${y + a}`,
+    `M${x + gw} ${y + gh - a}V${y + gh}H${x + gw - a}`, `M${x + a} ${y + gh}H${x}V${y + gh - a}`
+  ].join('');
+  return <path class="guide" d={d} stroke-width={sw} />;
 }

@@ -42,9 +42,9 @@ describe('Mehrheitsentscheid', () => {
     expect(cards(r)).toEqual(['move', 'turnR']);
   });
 
-  it('Gleichstand zwischen zwei Rätseln oder gar nichts erkannt: letztes Bild', () => {
+  it('Gleichstand zwischen zwei Rätseln: nicht raten; gar nichts erkannt: letztes Bild', () => {
     const a = R('w1-02', ['move']), b = R('w1-03', ['pick']);
-    expect(vote([a, b]).levelId).toBe('w1-03');
+    expect(vote([a, b])).toMatchObject({ levelId: null, slots: [], warnings: [{ kind: 'noLevel' }] });
     expect(vote([]).warnings).toEqual([{ kind: 'noSheet' }]);
     expect(vote([R(null, [])]).levelId).toBeNull();
   });

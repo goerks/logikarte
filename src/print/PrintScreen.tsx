@@ -32,7 +32,7 @@ export function PrintScreen({ levels, onBack }: { levels: Level[]; onBack(): voi
         <button class="go small" onClick={() => setPrinting(docs.map((d) => d.id))}>Alles drucken</button>
       </header>
       <section class="printhelp">
-        <p><strong>So klappt es:</strong> A4 quer drucken, am besten in Originalgrösse (100 %). ‹An Seite anpassen› geht auch. Das Lineal auf dem Kartenbogen ist bei 100 % genau 10 cm lang. Die schwarz-weissen Quadrate liest die Kamera: Das Kind legt die Karten in die Felder und tippt in der App auf «Foto».</p>
+        <p><strong>So klappt es:</strong> A4 quer drucken, am besten in Originalgrösse (100 %). «An Seite anpassen» geht auch. Das Lineal auf dem Kartenbogen ist bei 100 % genau 10 cm lang. Die schwarz-weissen Quadrate liest die Kamera: Das Kind legt die Karten in die Felder und tippt in der App auf «Foto».</p>
         <p><strong>Fotos bleiben auf dem iPad:</strong> Die App erkennt die Karten direkt auf dem Gerät. Fotos werden weder gespeichert noch verschickt.</p>
       </section>
       <ul class="docs">

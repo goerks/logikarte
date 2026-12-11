@@ -20,7 +20,7 @@ test('K1: Foto auf der Weltkarte öffnet den Sucher; ohne Kamera gibt es «Foto 
   await expect(page).toHaveURL(/#foto$/);
   await expect(page.getByRole('button', { name: 'Foto auswählen', exact: true })).toBeVisible();
   // Playwright hat keine Kamera: freundliche Meldung statt Sucherbild
-  await expect(page.getByText('Die Kamera ist hier nicht offen.')).toBeVisible();
+  await expect(page.getByText('Hier gibt es keine Kamera. Du kannst ein Foto auswählen.')).toBeVisible();
   for (const b of await page.getByRole('button').all()) {
     const box = await b.boundingBox();
     if (box) expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
@@ -53,13 +53,15 @@ test('Rätselmarker nicht lesbar: Hinweis auf das Quadrat unten in der Mitte', a
   await expect(page.getByRole('status')).toContainText('Ist das Quadrat unten in der Mitte frei?');
 });
 
-test('K4: Bestätigung zeigt Karten in Feldreihenfolge, Antippen schaltet weiter, «Los» startet Pip', async ({ page }) => {
+test('K4: Bestätigung zeigt Karten in Feldreihenfolge, Antippen öffnet die Auswahl, «Los» startet Pip', async ({ page }) => {
   await scannerLiefert(page, ergebnis('w1-01', ['move', 'move', null, '?', 'move', null], [{ kind: 'outsideSlot', count: 2 }]));
   await page.goto('./#foto');
   await waehleFoto(page);
-  await expect(page.getByRole('heading', { name: 'Ich sehe 4 Karten' })).toBeVisible();
+  // «?» zählt nicht als Karte (F5)
+  await expect(page.getByRole('heading', { name: 'Ich sehe 3 Karten und 1 Feld, bei dem ich unsicher bin' })).toBeVisible();
   await expect(page.getByRole('heading', { name: WORLD1[0].title })).toBeVisible();
   await expect(page.getByText('2 Karten liegen neben den Feldern.')).toBeVisible();
+  await expect(page.getByText('Feld 3 ist leer. Die Karten danach rücken nach vorne.')).toBeVisible();
   await expect(feld(page, 1)).toHaveAccessibleName(/^Feld 1: vor\./);
   await expect(feld(page, 3)).toHaveAccessibleName(/^Feld 3: leer\./);
   await expect(feld(page, 4)).toHaveAccessibleName(/^Feld 4: unsicher/);
@@ -70,13 +72,25 @@ test('K4: Bestätigung zeigt Karten in Feldreihenfolge, Antippen schaltet weiter
   await expect(page.getByRole('status')).toContainText('Bei Feld 4 bin ich unsicher');
   await expect(page.locator('.seenprog li.err')).toHaveCount(1);
 
-  // Weiterschalten: ? → vor → links → rechts → Apfel → leer → vor
-  const order = ['vor', 'links', 'rechts', 'Apfel', 'leer', 'vor', 'links', 'rechts', 'Apfel', 'leer'];
-  for (const name of order) {
-    await feld(page, 4).click();
-    await expect(feld(page, 4)).toHaveAccessibleName(new RegExp(`^Feld 4: ${name}\\.`));
+  // Antippen öffnet eine Auswahl mit nur den Karten dieses Rätsels (1-1: nur «vor») plus «leer»
+  await feld(page, 4).click();
+  const wahl = page.getByRole('dialog', { name: 'Was liegt auf Feld 4?' });
+  await expect(wahl.getByRole('button', { name: /^(vor|links|rechts|Apfel|leer)$/ })).toHaveCount(2);
+  for (const b of await wahl.getByRole('button').all()) {
+    const box = (await b.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
   }
-  await expect(page.getByRole('heading', { name: 'Ich sehe 3 Karten' })).toBeVisible();
+  await wahl.getByRole('button', { name: 'leer', exact: true }).click();
+  await expect(wahl).toHaveCount(0);
+  await expect(feld(page, 4)).toHaveAccessibleName(/^Feld 4: leer\./);
+  // Nach einer Änderung sind es die Karten des Kindes (Testspielerin d)
+  await expect(page.getByRole('heading', { name: 'Deine Karten: 3' })).toBeVisible();
+  await expect(page.getByText('Die Felder 3 und 4 sind leer. Die Karten danach rücken nach vorne.')).toBeVisible();
+
+  // «Doch nicht ändern» lässt das Feld, wie es ist
+  await feld(page, 2).click();
+  await page.getByRole('button', { name: 'Doch nicht ändern' }).click();
+  await expect(feld(page, 2)).toHaveAccessibleName(/^Feld 2: vor\./);
 
   // Leere Felder werden übersprungen: vor, vor, vor → Pip läuft sofort und löst 1-1
   await los(page).click();
@@ -90,6 +104,47 @@ test('K4: Bestätigung zeigt Karten in Feldreihenfolge, Antippen schaltet weiter
   await page.getByRole('dialog').getByRole('button', { name: 'Nochmal' }).click();
   await page.getByRole('button', { name: /^Karte 1: vor/ }).click();
   await expect(page.locator('.prog .slotcard')).toHaveCount(2);
+});
+
+test('Auswahl zeigt im Rätsel mit Apfel alle vier Karten plus «leer»; Mehrzahl bei mehreren «?»', async ({ page }) => {
+  await scannerLiefert(page, ergebnis('w1-04', ['?', 'move', '?', 'move']));
+  await page.goto('./#foto');
+  await waehleFoto(page);
+  await expect(page.getByRole('heading', { name: 'Ich sehe 2 Karten und 2 Felder, bei denen ich unsicher bin' })).toBeVisible();
+  await los(page).click();
+  await expect(page.getByRole('status')).toHaveText(/^Bei 2 Feldern bin ich unsicher: Feld 1 und 3\./);
+  await feld(page, 3).click();
+  const wahl = page.getByRole('dialog');
+  for (const n of ['vor', 'links', 'rechts', 'Apfel', 'leer']) await expect(wahl.getByRole('button', { name: n, exact: true })).toBeVisible();
+  await wahl.getByRole('button', { name: 'Apfel', exact: true }).click();
+  await expect(feld(page, 3)).toHaveAccessibleName(/^Feld 3: Apfel\./);
+  await expect(page.getByRole('heading', { name: 'Deine Karten: 3' })).toBeVisible();
+});
+
+test('F1: gewähltes Foto mit Rätselmarker, aber ohne lesbare Felder: Meldung statt Bestätigung', async ({ page }) => {
+  await page.goto('./#foto');
+  for (const [r, text] of [
+    [ergebnis('w1-02', [], [{ kind: 'missingCorner', corners: [] }]), 'Das Blatt ist zu schräg oder unscharf. Probiere es nochmal von oben.'],
+    [ergebnis('w1-02', [], [{ kind: 'missingCorner', corners: [1, 2] }]), 'Ich sehe die Ecken oben rechts und unten rechts nicht.'],
+    [ergebnis('w1-02', []), 'Ich kann die Felder nicht lesen. Probiere es nochmal von oben.'],
+    [ergebnis(null, [], [{ kind: 'noSheet' }, { kind: 'cardSheet' }]), 'Das ist der Kartenbogen. Fotografiere das Rätselblatt mit deinen Karten.']
+  ] as const) {
+    await scannerLiefert(page, r);
+    await waehleFoto(page);
+    await expect(page.getByRole('status')).toHaveText(text);
+    await expect(page.getByRole('heading', { name: /^Ich sehe / })).toHaveCount(0);
+  }
+});
+
+test('F2: «Los» ist direkt nach dem Wechsel-Dialog kurz gesperrt (Doppeltippen startet Pip nicht)', async ({ page }) => {
+  await scannerLiefert(page, ergebnis('w1-04', ['move', 'pick']));
+  await page.goto('./#foto/w1-03');
+  await page.reload();
+  await waehleFoto(page);
+  await page.getByRole('button', { name: 'Ja, zu 1-4' }).click();
+  await expect(los(page)).toBeDisabled();
+  await expect(los(page)).toBeEnabled();
+  await expect(page).toHaveURL(/#foto\/w1-03$/);
 });
 
 test('«Nochmal fotografieren» führt zurück in den Sucher', async ({ page }) => {
@@ -135,7 +190,7 @@ test('Bestätigung: Bedienelemente gross genug', async ({ page }) => {
   await scannerLiefert(page, ergebnis('w1-05', ['move', 'turnL', null, '?', 'pick']));
   await page.goto('./#foto');
   await waehleFoto(page);
-  await expect(page.getByRole('heading', { name: 'Ich sehe 4 Karten' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ich sehe 3 Karten und 1 Feld, bei dem ich unsicher bin' })).toBeVisible();
   for (const b of await page.getByRole('button').all()) {
     const box = await b.boundingBox();
     if (box) expect(Math.min(box.width, box.height), await b.getAttribute('aria-label') ?? '').toBeGreaterThanOrEqual(44);
@@ -183,5 +238,5 @@ test('echtes Korpusbild ohne Rätselblatt ergibt eine Meldung, kein Rätsel (K6)
   await page.goto('./#foto');
   await waehleFoto(page, leer[0].jpg);
   expect(await warteAufFoto(page)).toBe(false);
-  await expect(page.getByRole('status')).toHaveText(/Ich finde kein Rätselblatt|Ich sehe nicht, welches Rätsel/);
+  await expect(page.getByRole('status')).toHaveText(/Ich finde kein Rätselblatt|Ich sehe nicht, welches Rätsel|Das ist der Kartenbogen/);
 });

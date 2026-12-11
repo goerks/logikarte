@@ -7,6 +7,7 @@ import type { ScanResult, SlotRead } from './types';
  * - Pro Feld stimmt jedes Bild für seine Karte, «leer» oder «?». Übernommen wird eine Karte oder «leer»
  *   nur mit absoluter Mehrheit dieser Bilder und ohne Gegenstimme für eine andere Karte; sonst «?».
  *   (Lieber «?» als falsch: Widersprechen sich zwei Bilder bei der Karte, entscheidet das Kind.)
+ * - Zwei Rätsel gleich oft: kein Rätsel, keine Felder, Warnung `noLevel`.
  * - Ecken und Warnungen kommen vom letzten verwendeten Bild, die Laufzeit ist die Summe.
  */
 export function vote(results: ScanResult[]): ScanResult {
@@ -15,8 +16,12 @@ export function vote(results: ScanResult[]): ScanResult {
   const counts = new Map<string, number>();
   for (const r of results) if (r.levelId && r.slots.length) counts.set(r.levelId, (counts.get(r.levelId) ?? 0) + 1);
   const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  // Kein Bild mit gelesenen Feldern, oder zwei Rätsel gleich oft: das letzte Bild unverändert
-  if (ranked.length === 0 || (ranked.length > 1 && ranked[0][1] === ranked[1][1])) return { ...results[results.length - 1], ms };
+  // Kein Bild mit gelesenen Feldern: das letzte Bild unverändert (seine Warnungen erklären, was fehlt)
+  if (ranked.length === 0) return { ...results[results.length - 1], ms };
+  // Zwei Rätsel gleich oft: nicht raten, kein Rätsel und keine Felder
+  if (ranked.length > 1 && ranked[0][1] === ranked[1][1]) {
+    return { levelId: null, slots: [], warnings: [{ kind: 'noLevel' }], corners: results[results.length - 1].corners, ms };
+  }
   const levelId = ranked[0][0];
   const use = results.filter((r) => r.levelId === levelId && r.slots.length);
   const n = Math.max(...use.map((r) => r.slots.length));

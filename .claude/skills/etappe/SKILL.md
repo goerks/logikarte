@@ -23,6 +23,10 @@ Nur wenn die Etappe neue Bildschirme, Spielteile oder Druckstücke bringt.
 - Reihenfolge: Kern zuerst (Typen und Tests), danach parallel die Rollen, die nicht dieselben Dateien ändern.
 - Jede Rolle bekommt: Spezifikation, betroffene Dateien, was sie nicht ändern darf.
 - Nach jedem Beitrag: `npm run check`. Rot wird sofort behoben, bevor die nächste Rolle startet.
+- Parallel bauen: zuerst Schnittstelle und Platzhalter committen (z.B. `src/scan/types.ts`), dann jeder Rolle ihre Dateien
+  ausdrücklich zuteilen. Nur eine Rolle startet die volle Playwright-Suite.
+- Nie im gemeinsamen Arbeitsordner den Branch wechseln, solange Rollen arbeiten. Korrekturen an anderen Branches
+  (z.B. CI des vorigen PR) in einem eigenen `git worktree` machen.
 
 ## 4. Prüfen  (qualitaet-test, review und testspielerin, parallel)
 - Vorher bauen und die App starten: `npm run build && npx vite preview --port 4173` im Hintergrund.

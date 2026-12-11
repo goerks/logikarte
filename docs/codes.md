@@ -36,42 +36,69 @@ Code: `src/scan/` – `scan.ts` (Foto → `ScanResult`), `aruco.ts` (Markersuche
 
 **Ablauf `scanImage(img, levels)`**
 
-1. RGBA oder Graustufen → Graustufen. Längere Kante über 2200 px: für Durchgang 1 ganzzahlig verkleinert.
+1. RGBA oder Graustufen → Graustufen. Ist die längere Kante über 2400 px, arbeitet Durchgang 1 mit einem
+   ganzzahlig verkleinerten Bild (Faktor = aufgerundet längere Kante / 2400, z.B. 4000 px → halbe Grösse).
+   Durchgang 2 liest immer aus dem Originalbild.
 2. **Durchgang 1, ganzes Bild:** Kandidaten (dunkle, konvexe Vierecke) mit js-aruco2 (`CV.adaptiveThreshold`,
    `findContours`, `findCandidates`). Die Bits liest ein eigener Decoder: 3×3 Stichproben in der Mitte jeder
-   der 8×8 Zellen, Schwelle zwischen schwarzem Rand und weisser Ruhezone, höchstens 3 helle Randzellen,
-   alle vier Drehungen, Hamming-Abstand ≤ 2 (wie `maxHammingDistance: 3`). Verglichen wird nur mit Nummern
-   mit Bedeutung (`markerMeaning`). Fehlen Ecken oder Rätselmarker, wird mit anderem Fenster der adaptiven
-   Schwelle (Radius 4, dann 2, dann 7 px) nochmals gesucht.
-3. **Blatt:** Kein Eckmarker und kein Rätselmarker → `noSheet`. Rätselmarker → `levelId`; nicht lesbar → `noLevel`,
-   unbekannt → `unknownLevel` (dann keine Felder).
+   der 8×8 Zellen, Schwelle zwischen schwarzem Rand und weisser Ruhezone (gemessen in der Mitte der Ruhezone,
+   eine halbe Zelle ausserhalb), höchstens 3 helle Randzellen, alle vier Drehungen, Hamming-Abstand ≤ 2
+   (wie `maxHammingDistance: 3`). Verglichen wird nur mit Nummern mit Bedeutung (`markerMeaning`). Fehlen
+   Ecken oder Rätselmarker, wird mit anderem Fenster der adaptiven Schwelle (Radius 4, dann 2, dann 7 px)
+   nochmals gesucht.
+3. **Blatt:** Kein Eckmarker und kein Rätselmarker → `noSheet`; sind dabei mindestens 8 Kartenmarker zu sehen,
+   zusätzlich `cardSheet` (wohl der Kartenbogen statt des Rätselblatts). Rätselmarker → `levelId`; nicht lesbar
+   → `noLevel`, unbekannt → `unknownLevel` (dann keine Felder). Bei mehreren Eckmarkern derselben Nummer gilt
+   der mit kleinerem Hamming-Abstand, bei Gleichstand der grössere.
 4. **Homographie Bild → mm** aus den Mittelpunkten der vier Eckmarker (Schnittpunkt der Diagonalen) auf
    `cornerCenters()`. Der Druckmassstab (90–100 %, «An Seite anpassen») fällt dabei heraus.
    Fehlt genau eine Ecke: Rückfall über drei Ecken plus Rätselmarker mit je allen vier Markerecken
    (kleinste Quadrate); die Felder werden gelesen, `missingCorner` nennt die fehlende Ecke trotzdem.
-   Fehlen mehr Ecken: `missingCorner` und keine Felder. Probe: Ecken und Rätselmarker müssen nach der
-   Abbildung auf wenige mm genau an ihrem Platz liegen, sonst keine Felder (`missingCorner` mit leerer Liste).
+   Fehlen mehr Ecken: `missingCorner` und keine Felder.
+   **Probe:** Bei vier Ecken gehen deren Mittelpunkte exakt in die Rechnung ein und prüfen nichts; die
+   eigentliche Probe ist der Rätselmarker, dessen Mitte auf 8 mm genau bei `puzzleLayout(def).levelMarker`
+   liegen muss. Im Rückfall prüft sie zusätzlich, ob die drei Ecken auf 4 mm zur Ausgleichsrechnung passen.
+   Fällt die Probe durch oder ist die Homographie nicht umkehrbar: keine Felder, `missingCorner` mit leerer Liste.
 5. **Karten:** Aus den vier Markerecken (in mm) folgt die Lage der Karte. Der Marker sitzt 12 mm unter der
    Kartenmitte; die Kartenmitte entscheidet das Feld aus `puzzleLayout(def).slots` (Toleranz 3 mm über den
    Feldrand). So bleibt eine nach unten verrutschte Karte in ihrem Feld, obwohl ihr Marker schon ins nächste
    ragt. Karten verkehrt herum gelegt zählen normal. Markergrösse muss 6–10 mm sein.
 6. **Durchgang 2, Felder ohne Karte:** Feld plus 5 mm Rand wird mit 6 px/mm entzerrt (bilinear aus dem
-   Originalbild) und nochmals abgesucht, mit fünf Einstellungen der Schwelle. Das holt kleine, unscharfe oder
-   schräge Kartenmarker, die im ganzen Bild nicht lesbar waren.
+   Originalbild) und nochmals abgesucht, mit fünf Einstellungen der Schwelle. Bleibt ein Viereck in
+   Markergrösse mitten im Feld unlesbar, wird es
+   - leicht verschoben und skaliert nochmals hart gelesen (75 Varianten, nur eindeutige Ergebnisse), dann
+   - **weich gelesen:** Das gemessene 10×10-Raster (mit Ruhezone) wird mit dem erwarteten, gleich unscharf
+     gemachten Muster der vier Kartenmarker verglichen (lineare Anpassung, Bestimmtheitsmass R²). Angenommen
+     nur bei R² ≥ 0.75 und mindestens 0.15 Vorsprung vor dem zweitbesten Kartenmarker. Kalibriert an
+     Entwicklungsbildern: richtige Lesungen R² 0.82–0.96, Vorsprung ≥ 0.21; dort keine falsche Lesung.
 7. **Felder:** eine Karte → Karte mit `confidence` (sinkt mit Hamming-Abstand und Abstand zur Feldmitte);
-   zwei verschiedene Karten in einem Feld → «?»; nichts lesbar, aber das Feld ist sichtbar belegt (mehr als
-   30 % deutlich dunkler als das hellste Zehntel des Feldes, z.B. Marker verdeckt) → «?»; sonst leer.
+   zwei verschiedene Karten in einem Feld → «?»; nichts lesbar, aber das Feld ist sichtbar belegt → «?»;
+   sonst leer. «Sichtbar belegt» heisst: ein unlesbares Viereck in Markergrösse liegt mitten im Feld, oder mehr
+   als 30 % des Feldes sind deutlich dunkler als sein hellstes Zehntel (unter 72 %) oder deutlich farbiger als
+   das Papier (Farbigkeit max − min der RGB-Kanäle mehr als 40 über dem Papier). Die Farbe fängt helle Karten
+   (orange) auch bei Überbelichtung; warmes Licht färbt das Papier mit und stört darum nicht.
    Kartenmitte in keinem Feld → `outsideSlot` mit Anzahl.
 
 **Mehrheitsentscheid `vote(results)`:** Es zählen die Bilder des häufigsten Rätsels mit gelesenen Feldern.
 Pro Feld wird eine Karte oder «leer» nur mit absoluter Mehrheit übernommen und nur, wenn kein Bild eine
-andere Karte sah; sonst «?».
+andere Karte sah; sonst «?». Kommen zwei Rätsel gleich oft vor: kein Rätsel, keine Felder, `noLevel`.
 
-**Testkorpus:** `test-fotos/` (synthetisch, `node e2e/korpus/erzeuge.mjs`, fester Seed), Prüfung mit
-`npm run korpus` (Teil von `npx vitest run`). Bericht: `docs/etappen/M3-korpus.md`
-(`KORPUS_BERICHT=1 npm run korpus` schreibt ihn neu). Grenzen: 0 falsche Karten, höchstens 2 % unerkannte
-Felder, jedes Rätsel richtig, Bilder ohne Blatt abgewiesen, unter 600 ms pro Bild (Node).
+**Testkorpus und Prüfsatz:** Synthetisch, Generator `e2e/korpus/erzeuge.mjs` (fester Seed, Lauf
+bytegleich reproduzierbar; Optionen `--seed`, `--out`, `--pro-raetsel`, `--hart`).
+- Korpus `test-fotos/` (Seed 20261211, 50 Bilder): daran wird entwickelt und eingestellt.
+- Prüfsatz `test-fotos/pruefsatz/` (Seed 2412, `--hart`, 25 Bilder): nur zum Prüfen, nie zum Einstellen.
+  Wird er doch einmal zum Einstellen gebraucht, gilt er als verbraucht und wird mit neuem Seed ersetzt.
+
+Prüfung mit `npm run korpus` (Teil von `npx vitest run`), beide Sätze getrennt mit denselben Grenzen:
+0 falsche Karten oder Rätsel, höchstens 2 % unerkannte Felder, Bilder ohne Blatt abgewiesen, Median der
+Laufzeit unter 600 ms (Node; das Maximum wird nur berichtet, damit langsame CI-Rechner nicht scheitern).
+Bericht: `docs/etappen/M3-korpus.md` (`KORPUS_BERICHT=1 npm run korpus` schreibt ihn neu).
 
 **Einbindung von js-aruco2:** Die Bibliothek hängt `CV` und `AR` an `this` und exportiert nichts. Im
-Worker-Build ist `this` undefiniert; darum lädt `aruco.ts` den Quelltext mit `?raw` und führt ihn mit eigenem
-`this` aus. Das gilt gleich für Vite (App und Worker) und Vitest.
+Worker-Build ist `this` undefiniert; darum lädt `aruco.ts` den Quelltext mit `?raw` (als Text ins Bundle)
+und führt ihn mit `new Function` und eigenem `this` aus. Das gilt gleich für Vite (App und Worker) und Vitest.
+**Folge für die Sicherheitsrichtlinie (CSP):** `new Function` braucht `script-src 'unsafe-eval'` (im Worker
+gilt die CSP des Worker-Skripts). Heute setzt die App keine CSP; wer eine einführt, muss entweder
+`'unsafe-eval'` erlauben oder js-aruco2 durch eine ESM-Kopie der benötigten Funktionen ersetzen (nur
+`CV.adaptiveThreshold`, `CV.findContours` und die Kandidatensuche von `AR.Detector`). Ausgeführt wird nur
+der mitgelieferte Quelltext der Bibliothek, nie Daten aus dem Foto.

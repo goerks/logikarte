@@ -9,9 +9,12 @@
 // dann Unschärfe, Licht, Schatten, Rauschen, JPEG. (CSS-3D würde nahe Bildteile unscharf hochskalieren.)
 // Neben jedes Bild kommt <name>.json mit der erwarteten Lösung.
 //
-//   node e2e/korpus/erzeuge.mjs [--port 4174] [--no-build]
+//   node e2e/korpus/erzeuge.mjs [--port 4174] [--no-build] [--seed N] [--out ordner] [--pro-raetsel N] [--hart]
 //
-// Fester Zufalls-Seed: Ein zweiter Lauf erzeugt dieselben Szenen.
+// Fester Zufalls-Seed: Ein zweiter Lauf erzeugt dieselben Bilder.
+// Korpus (zum Entwickeln):  node e2e/korpus/erzeuge.mjs
+// Prüfsatz (nur zum Prüfen, nie zum Einstellen verwenden):
+//   node e2e/korpus/erzeuge.mjs --seed 2412 --out test-fotos/pruefsatz --pro-raetsel 4 --hart
 import { spawn, execSync } from 'node:child_process';
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -19,12 +22,15 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const OUT = join(ROOT, 'test-fotos');
 const DIST = join(ROOT, 'node_modules/.korpus-dist'); // eigener Build-Ordner, stört dist/ der anderen nicht
 const arg = (name, def) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : def; };
+const OUT = resolve(ROOT, arg('--out', 'test-fotos'));
 const PORT = Number(arg('--port', '4174'));
 const W = 1600, H = 1200;
-const SEED = 20261211;
+const SEED = Number(arg('--seed', '20261211'));
+const PER_LEVEL = Number(arg('--pro-raetsel', '9'));
+// Härter (Prüfsatz): stärker geneigt, unschärfer, kleiner im Bild, mehr Rauschen, dunkleres Licht
+const HARD = process.argv.includes('--hart');
 
 // --- Zufall mit festem Seed (mulberry32) ---
 function rng(seed) {
@@ -68,18 +74,18 @@ function makeScene(r, level, kind) {
     kind, // 'sheet' | 'negative-empty' | 'negative-cardsheet' | 'negative-cards'
     levelId: level?.id ?? null,
     rotZ: r.range(0, 360),
-    tilt: r.range(0, 30),
+    tilt: r.range(0, HARD ? 35 : 30),
     tiltDir: r.range(0, 360),
     camDist: r.range(450, 1000), // Abstand Kamera–Blatt in mm (kleiner = stärkere Perspektive)
     shiftX: r.range(-1, 1), shiftY: r.range(-1, 1),
-    fill: r.range(0.8, 0.97), // Anteil des Bildes, den das Blatt einnimmt
+    fill: r.range(HARD ? 0.75 : 0.8, 0.97), // Anteil des Bildes, den das Blatt einnimmt
     printScale: r.chance(0.5) ? 1 : r.range(0.9, 1),
-    blur: r.chance(0.3) ? 0 : r.range(0.2, 1.1),
-    noise: r.range(0.02, 0.07),
+    blur: r.chance(0.3) ? 0 : r.range(0.2, HARD ? 1.4 : 1.1),
+    noise: r.range(0.02, HARD ? 0.09 : 0.07),
     quality: r.int(60, 85),
     table: r.int(0, 4),
     tableHue: r.range(0, 360),
-    light: { x: r.range(0, 100), y: r.range(0, 100), dark: r.range(0.15, 0.55), warm: r.chance(0.4) },
+    light: { x: r.range(0, 100), y: r.range(0, 100), dark: r.range(0.15, HARD ? 0.65 : 0.55), warm: r.chance(0.4) },
     shadow: r.chance(0.5) ? { x: r.range(0, 100), y: r.range(0, 100), w: r.range(20, 60), h: r.range(10, 30), a: r.range(0.15, 0.4), rot: r.range(0, 180) } : null,
     // Gegenstände auf dem Tisch (mm, relativ zur linken oberen Blattecke), liegen unter dem Blatt
     clutter: Array.from({ length: r.int(0, 4) }, () => ({ x: r.range(-60, 330), y: r.range(-60, 240), w: r.range(20, 90), h: r.range(6, 60), rot: r.range(0, 180), hue: r.range(0, 360), l: r.range(30, 90) })),
@@ -359,12 +365,12 @@ async function main() {
     });
     // Rätsel (erlaubte Karten, Felder) direkt aus dem Inhalt; Node 22 liest .ts ohne Typen
     const { WORLD1: levelDefs } = await import('../../src/content/world1.ts');
-    rmSync(OUT, { recursive: true, force: true });
+    // Nur Bilder und Lösungen dieses Ordners ersetzen, Unterordner (z.B. pruefsatz/) bleiben
     mkdirSync(OUT, { recursive: true });
+    for (const f of readdirSync(OUT)) if (/\.(jpg|json)$/.test(f)) rmSync(join(OUT, f));
 
     const r = rng(SEED);
     const jobs = [];
-    const PER_LEVEL = 9;
     for (const def of levelDefs) {
       if (!assets.sheets[def.id]) throw new Error(`Blatt ${def.id} fehlt in der Druckansicht`);
       for (let k = 0; k < PER_LEVEL; k++) jobs.push({ name: `${def.id}-${String(k + 1).padStart(2, '0')}`, def, kind: 'sheet' });

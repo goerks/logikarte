@@ -1,27 +1,32 @@
-import { markerMeaning } from '../core/codes';
+import { CARD_MARKER, markerMeaning } from '../core/codes';
 import type { LevelDef } from '../core/level';
 import type { CardKind } from '../core/types';
 import { CARD, CARD_INSET, CORNER, cornerCenters, puzzleLayout, type Rect } from '../print/layout';
-import { detectMarkers, type ArMarker, type Gray } from './aruco';
+import { decodeRefined, decodeSoft, detectMarkers, type ArMarker, type Gray } from './aruco';
 import { apply, homography, invert, quadCenter, type Homography, type Point } from './geometry';
 import type { ScanImage, ScanResult, ScanWarning, SlotRead } from './types';
 
 /**
  * Foto eines Rätselblatts → was liegt in welchem Feld.
  *
- * 1. Graustufen, bei sehr grossen Bildern verkleinert (Durchgang 1 arbeitet mit höchstens ~1800 px).
+ * 1. Graustufen; bei sehr grossen Bildern arbeitet Durchgang 1 verkleinert (längere Kante höchstens 2400 px).
  * 2. Marker suchen (js-aruco2, AprilTag 36h11), nur Nummern mit Bedeutung.
  * 3. Mittelpunkte der Eckmarker → Homographie Bild → Blatt-Millimeter. Der Druckmassstab fällt dabei heraus.
  * 4. Pro Kartenmarker die Kartenmitte bestimmen (Marker sitzt unten auf der Karte) und dem Feld zuordnen.
  * 5. Felder ohne Marker: Ausschnitt entzerrt und vergrössert nochmals absuchen (Durchgang 2).
- *    Liegt dort sichtbar etwas, aber kein Marker ist lesbar → «?».
+ *    Liegt dort sichtbar etwas (dunkel, farbig oder ein unlesbares Marker-Viereck), aber kein Marker ist lesbar → «?».
  */
 
-const DOWNSCALE_ABOVE = 2200; // längere Kante; darüber wird für Durchgang 1 verkleinert
-const CROP_PX_PER_MM = 6;     // Auflösung der entzerrten Feldausschnitte
+const PASS1_MAX = 2400;        // px, längere Kante für Durchgang 1; grössere Bilder werden ganzzahlig verkleinert
+export const CROP_PX_PER_MM = 6;     // Auflösung der entzerrten Feldausschnitte
 const CROP_MARGIN = 5;        // mm um das Feld herum
 const SLOT_TOLERANCE = 3;     // mm, so weit darf die Kartenmitte ausserhalb des Feldes liegen
 const SAME_MARKER = 4;        // mm, näher beieinander = derselbe Marker doppelt gefunden
+const SOFT_IDS = Object.values(CARD_MARKER);
+// Weiches Lesen: Mindest-Bestimmtheitsmass und Vorsprung vor dem zweitbesten Kartenmarker. Gemessen an
+// Entwicklungsbildern (nicht am Prüfsatz): richtige Lesungen R² 0.82–0.96 mit Vorsprung ≥ 0.21.
+const SOFT_OPTS = { minR2: 0.75, margin: 0.15, step: 0.75 };
+const CARD_SHEET_MIN = 8;     // so viele Kartenmarker ohne Blatt: wohl der Kartenbogen
 // Adaptive Schwelle (Fensterradius in Pixeln, Mindestabstand zum Mittel), der Reihe nach bis etwas gefunden ist
 const PASS1_KERNELS = [4, 2, 7];
 const PASS2_TRIES = [{ kernel: 4, threshold: 7 }, { kernel: 2, threshold: 7 }, { kernel: 7, threshold: 7 }, { kernel: 3, threshold: 4 }, { kernel: 5, threshold: 4 }];
@@ -38,7 +43,7 @@ export function scanImage(img: ScanImage, levels: LevelDef[]): ScanResult {
   const result = (r: Omit<ScanResult, 'ms'>): ScanResult => ({ ...r, ms: Math.round(now() - t0) });
 
   // --- Durchgang 1: ganzes Bild ---
-  const f = Math.max(1, Math.floor(Math.max(gray.width, gray.height) / (DOWNSCALE_ABOVE / 1.2)));
+  const f = Math.max(1, Math.ceil(Math.max(gray.width, gray.height) / PASS1_MAX));
   const small = f > 1 ? downscale(gray, f) : gray;
   const pass1 = (kernel: number): Found[] => detectMarkers(small, { kernel })
     .map((m) => ({ marker: m, img: m.corners.map((c) => [(c.x + 0.5) * f - 0.5, (c.y + 0.5) * f - 0.5] as Point) }));
@@ -55,7 +60,10 @@ export function scanImage(img: ScanImage, levels: LevelDef[]): ScanResult {
     const mm = markerMeaning(fd.marker.id);
     if (mm.kind === 'corner') {
       const prev = cornerFound[mm.index];
-      if (!prev || fd.marker.hammingDistance < prev.marker.hammingDistance || area(fd.img) > area(prev.img)) cornerFound[mm.index] = fd;
+      // zuerst kleinerer Hamming-Abstand, bei Gleichstand der grössere Marker
+      const better = !prev || fd.marker.hammingDistance < prev.marker.hammingDistance
+        || (fd.marker.hammingDistance === prev.marker.hammingDistance && area(fd.img) > area(prev.img));
+      if (better) cornerFound[mm.index] = fd;
     }
   }
   const corners = cornerFound.map((c) => (c ? quadCenter(c.img) : null));
@@ -64,7 +72,10 @@ export function scanImage(img: ScanImage, levels: LevelDef[]): ScanResult {
   const warnings: ScanWarning[] = [];
 
   if (missing.length === 4 && levelFound.length === 0) {
-    return result({ levelId: null, slots: [], warnings: [{ kind: 'noSheet' }], corners });
+    // Viele Karten, aber kein Blatt: wohl der Kartenbogen (die App sagt dann, was zu fotografieren ist)
+    const cards = found.filter((fd) => markerMeaning(fd.marker.id).kind === 'card').length;
+    const w: ScanWarning[] = cards >= CARD_SHEET_MIN ? [{ kind: 'noSheet' }, { kind: 'cardSheet' }] : [{ kind: 'noSheet' }];
+    return result({ levelId: null, slots: [], warnings: w, corners });
   }
   if (missing.length) warnings.push({ kind: 'missingCorner', corners: missing });
 
@@ -91,11 +102,11 @@ export function scanImage(img: ScanImage, levels: LevelDef[]): ScanResult {
     dst.push(...squareCorners([lm.x + lm.w / 2, lm.y + lm.h / 2], lm.w));
     H = homography(src, dst);
   }
-  if (!H || !plausible(H, corners, levelHit)) {
+  const Hinv = H && invert(H);
+  if (!H || !Hinv || !plausible(H, corners, levelHit, layout.levelMarker)) {
     if (!missing.length) warnings.push({ kind: 'missingCorner', corners: [] });
     return result({ levelId: def.id, slots: [], warnings, corners });
   }
-  const Hinv = invert(H)!;
 
   // --- Karten aus Durchgang 1 ---
   const hits: CardHit[] = [];
@@ -109,27 +120,48 @@ export function scanImage(img: ScanImage, levels: LevelDef[]): ScanResult {
   // --- Durchgang 2: Felder ohne Karte entzerrt und vergrössert absuchen ---
   const slots = layout.slots;
   const covered = new Set<number>(); // etwas liegt im Feld, aber kein Marker ist lesbar
+  let chroma: Gray | null | undefined; // Farbigkeit (max − min der RGB-Kanäle), erst bei Bedarf berechnet
   const occupied = (i: number) => hits.some((h) => slotOf(h.center, slots) === i);
   for (let i = 0; i < slots.length; i++) {
     if (occupied(i)) continue;
     const s = slots[i];
     const o: Point = [s.x - CROP_MARGIN, s.y - CROP_MARGIN];
-    const read = (px: number, tries: typeof PASS2_TRIES) => {
-      const crop = rectify(gray, Hinv, o, s.w + 2 * CROP_MARGIN, s.h + 2 * CROP_MARGIN, px);
-      for (const t of tries) {
-        for (const m of detectMarkers(crop, { ...t, minEdge: 16 })) {
-          const mm = markerMeaning(m.id);
-          if (mm.kind !== 'card') continue;
-          const pts = m.corners.map((c) => [o[0] + (c.x + 0.5) / px, o[1] + (c.y + 0.5) / px] as Point);
-          const hit = cardHit(mm.card, pts, m.hammingDistance);
-          if (hit) addHit(hits, hit);
-        }
-        if (occupied(i)) break;
+    const px = CROP_PX_PER_MM, toMm = (c: { x: number; y: number }): Point => [o[0] + (c.x + 0.5) / px, o[1] + (c.y + 0.5) / px];
+    const crop = rectify(gray, Hinv, o, s.w + 2 * CROP_MARGIN, s.h + 2 * CROP_MARGIN, px);
+    const rejected: { x: number; y: number }[][] = [];
+    for (const t of PASS2_TRIES) {
+      for (const m of detectMarkers(crop, { ...t, minEdge: 16, rejected })) {
+        const mm = markerMeaning(m.id);
+        if (mm.kind !== 'card') continue;
+        const hit = cardHit(mm.card, m.corners.map(toMm), m.hammingDistance);
+        if (hit) addHit(hits, hit);
       }
-      return crop;
-    };
-    const crop = read(CROP_PX_PER_MM, PASS2_TRIES);
-    if (!occupied(i) && looksCovered(crop, s, o)) covered.add(i);
+      if (occupied(i)) break;
+    }
+    if (occupied(i)) continue;
+    // Unlesbare Vierecke in Markergrösse mitten im Feld: leicht verschoben nochmals lesen (Unschärfe),
+    // sonst liegt dort eine Karte mit verdecktem Marker
+    const sized = rejected.filter((q) => markerSized(q.map(toMm), s));
+    for (const q of sized) {
+      const m = decodeRefined(crop, q);
+      const mm = m && markerMeaning(m.id);
+      if (!m || mm?.kind !== 'card') continue;
+      const hit = cardHit(mm.card, m.corners.map(toMm), m.hammingDistance);
+      if (hit) addHit(hits, hit);
+    }
+    // Immer noch nichts: weich lesen, nur gegen die Kartenmarker und nur mit klarem Vorsprung
+    for (const q of occupied(i) ? [] : sized) {
+      const m = decodeSoft(crop, q, SOFT_IDS, SOFT_OPTS);
+      const mm = m && markerMeaning(m.id);
+      if (!m || mm?.kind !== 'card') continue;
+      const hit = cardHit(mm.card, m.corners.map(toMm), m.hammingDistance);
+      if (hit) addHit(hits, hit);
+    }
+    if (occupied(i)) continue;
+    const blocked = sized.length > 0;
+    if (chroma === undefined) chroma = img.data.length === img.width * img.height * 4 ? toChroma(img) : null;
+    const cCrop = chroma && rectify(chroma, Hinv, o, s.w + 2 * CROP_MARGIN, s.h + 2 * CROP_MARGIN, px);
+    if (blocked || looksCovered(crop, cCrop, s, o)) covered.add(i);
   }
 
   // --- Felder belegen ---
@@ -167,19 +199,28 @@ function area(q: Point[]): number {
   return Math.abs(s) / 2;
 }
 
-/** Stimmen die gefundenen Ecken (und der Rätselmarker) mit der Homographie überein? Schützt vor Fehlgriffen. */
-function plausible(H: Homography, corners: (Point | null)[], level: Found | undefined): boolean {
+/**
+ * Probe der Homographie. Bei vier Ecken gehen deren Mittelpunkte exakt ein; die eigentliche Probe ist dann
+ * der Rätselmarker, der unabhängig auf wenige mm an seinem Platz liegen muss. Im Rückfall (drei Ecken)
+ * prüft sie, ob die Ecken zur Ausgleichsrechnung passen. Schützt vor Fehlgriffen (z.B. zweites Blatt im Bild).
+ */
+function plausible(H: Homography, corners: (Point | null)[], level: Found | undefined, lm: Rect): boolean {
   const cc = cornerCenters();
   for (let i = 0; i < 4; i++) {
     const c = corners[i];
-    if (c) { const p = apply(H, c); if (Math.hypot(p[0] - cc[i][0], p[1] - cc[i][1]) > 4) return false; }
+    if (c && dist(apply(H, c), cc[i]) > 4) return false;
   }
-  if (level) {
-    const p = apply(H, quadCenter(level.img));
-    // Rätselmarker liegt bei (120, 148) mm; grosszügig, weil er bei 4 Ecken nicht in die Rechnung eingeht
-    if (Math.hypot(p[0] - 120, p[1] - 148) > 8) return false;
-  }
+  if (level && dist(apply(H, quadCenter(level.img)), [lm.x + lm.w / 2, lm.y + lm.h / 2]) > 8) return false;
   return true;
+}
+
+/** Viereck (mm) etwa so gross wie ein Kartenmarker, ungefähr quadratisch, Mitte im Feld (1 mm Abstand zum Rand)? */
+function markerSized(q: Point[], s: Rect): boolean {
+  const sides = q.map((p, k) => dist(p, q[(k + 1) % 4]));
+  const lo = Math.min(...sides), hi = Math.max(...sides);
+  if (lo < CARD.marker * 0.7 || hi > CARD.marker * 1.3 || hi / lo > 1.3) return false;
+  const [x, y] = quadCenter(q);
+  return x > s.x + 1 && x < s.x + s.w - 1 && y > s.y + 1 && y < s.y + s.h - 1;
 }
 
 /** Kartenmitte aus den Markerecken in mm; null bei unplausibler Markergrösse. */
@@ -224,6 +265,16 @@ function toGray(img: ScanImage): Gray {
   return { width: w, height: h, data: out };
 }
 
+/** Farbigkeit pro Pixel: grösster minus kleinster RGB-Kanal (Papier fast 0, Kartenflächen hoch). */
+function toChroma(img: ScanImage): Gray {
+  const { width: w, height: h, data } = img, out = new Uint8ClampedArray(w * h);
+  for (let i = 0, j = 0; j < out.length; i += 4, j++) {
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    out[j] = Math.max(r, g, b) - Math.min(r, g, b);
+  }
+  return { width: w, height: h, data: out };
+}
+
 /** Verkleinern um ganzzahligen Faktor (Mittelwert über f×f Pixel). */
 function downscale(g: Gray, f: number): Gray {
   const w = Math.floor(g.width / f), h = Math.floor(g.height / f), out = new Uint8ClampedArray(w * h), n = f * f;
@@ -254,9 +305,11 @@ function rectify(g: Gray, mmToImg: Homography, o: Point, wMm: number, hMm: numbe
 
 /**
  * Liegt im Feld sichtbar etwas (Karte ohne lesbaren Marker)? Leeres Feld ist fast weiss (hellviolett),
- * Karten haben eine farbige Fläche über gut zwei Drittel. Massstab ist das hellste Zehntel im Feld.
+ * Karten haben eine farbige Fläche über gut zwei Drittel. Ein Pixel zählt als «Karte», wenn es deutlich
+ * dunkler ist als das hellste Zehntel im Feld oder deutlich farbiger als das Papier (Median der Farbigkeit
+ * der hellsten Pixel; so stört warmes Kunstlicht nicht). Die Farbe fängt helle Karten (orange) sicher.
  */
-function looksCovered(crop: Gray, s: Rect, o: Point): boolean {
+export function looksCovered(crop: Gray, chroma: Gray | null, s: Rect, o: Point): boolean {
   const px = CROP_PX_PER_MM, inset = 3;
   const x0 = Math.round((s.x - o[0] + inset) * px), x1 = Math.round((s.x + s.w - o[0] - inset) * px);
   const y0 = Math.round((s.y - o[1] + inset) * px), y1 = Math.round((s.y + s.h - o[1] - inset) * px);
@@ -266,7 +319,17 @@ function looksCovered(crop: Gray, s: Rect, o: Point): boolean {
   let acc = 0, ref = 255;
   for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc >= n * 0.1) { ref = v; break; } }
   const limit = ref * 0.72;
-  let dark = 0;
-  for (let v = 0; v < limit; v++) dark += hist[v];
-  return dark / n > 0.3;
+  let paperChroma = 0;
+  if (chroma) {
+    const cs: number[] = [];
+    for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) if (crop.data[y * crop.width + x] >= ref) cs.push(chroma.data[y * chroma.width + x]);
+    cs.sort((a, b) => a - b);
+    paperChroma = cs.length ? cs[cs.length >> 1] : 0;
+  }
+  let hit = 0;
+  for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) {
+    const k = y * crop.width + x;
+    if (crop.data[k] < limit || (chroma && chroma.data[k] > paperChroma + 40)) hit++;
+  }
+  return hit / n > 0.3;
 }

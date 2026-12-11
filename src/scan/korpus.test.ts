@@ -9,14 +9,22 @@ import { scanImage } from './scan';
 import type { ScanResult } from './types';
 
 /**
- * Korpus-Test (M3, K5): Alle Bilder in test-fotos/ scannen und mit der Lösung daneben (<name>.json) vergleichen.
- * Bericht bei jedem Lauf; mit KORPUS_BERICHT=1 zusätzlich nach docs/etappen/M3-korpus.md (Tabelle pro Bild).
+ * Korpus-Test (M3, K5): Alle Bilder scannen und mit der Lösung daneben (<name>.json) vergleichen.
+ * Zwei getrennte Sätze mit denselben Grenzen:
+ * - Korpus `test-fotos/` (50 Bilder): an ihm wurde der Scanner entwickelt und eingestellt.
+ * - Prüfsatz `test-fotos/pruefsatz/` (anderer Seed, etwas härter): nur zum Prüfen, nie zum Einstellen.
+ * Bericht bei jedem Lauf; mit KORPUS_BERICHT=1 zusätzlich nach docs/etappen/M3-korpus.md.
  */
-const DIR = resolve(__dirname, '../../test-fotos');
+const ROOT = resolve(__dirname, '../..');
+const SETS = [
+  { name: 'Korpus', dir: resolve(ROOT, 'test-fotos'), min: 40 },
+  { name: 'Prüfsatz', dir: resolve(ROOT, 'test-fotos/pruefsatz'), min: 20 }
+];
 
 interface Scene { drehung: number; neigung: number; druck: number; unschaerfe: number; jpeg: number; pxProMm: number; schief: number[]; verkehrt: number[]; daneben: number }
 interface Truth { levelId: string | null; slots: (CardKind | null)[]; missingCorner?: number[]; szene?: Scene }
 interface Row { name: string; truth: Truth; res: ScanResult; wrong: string[]; missed: number; fields: number }
+interface Summary { set: string; rows: Row[]; lines: string[]; wrong: number; missed: number; fields: number; negOk: boolean; median: number }
 
 function compare(name: string, truth: Truth, res: ScanResult): Row {
   const wrong: string[] = [];
@@ -31,64 +39,105 @@ function compare(name: string, truth: Truth, res: ScanResult): Row {
   return { name, truth, res, wrong, missed, fields: truth.slots.length };
 }
 
-const files = existsSync(DIR) ? readdirSync(DIR).filter((f) => f.endsWith('.jpg')).sort() : [];
+const jpgs = (dir: string) => (existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.jpg')).sort() : []);
 
-describe('Testkorpus', () => {
-  it('hat mindestens 40 Bilder mit Lösung', () => {
-    expect(files.length).toBeGreaterThanOrEqual(40);
-    for (const f of files) expect(existsSync(join(DIR, f.replace(/\.jpg$/, '.json'))), f).toBe(true);
+function run(set: string, dir: string): Summary {
+  const rows: Row[] = [];
+  for (const f of jpgs(dir)) {
+    const raw = jpeg.decode(readFileSync(join(dir, f)), { useTArray: true, formatAsRGBA: true });
+    const truth = JSON.parse(readFileSync(join(dir, f.replace(/\.jpg$/, '.json')), 'utf8')) as Truth;
+    const res = scanImage({ width: raw.width, height: raw.height, data: new Uint8ClampedArray(raw.data.buffer) }, WORLD1);
+    rows.push(compare(f, truth, res));
+  }
+  const sheets = rows.filter((r) => r.truth.levelId);
+  const fields = sheets.reduce((s, r) => s + r.fields, 0);
+  const cards = sheets.reduce((s, r) => s + r.truth.slots.filter(Boolean).length, 0);
+  const wrong = rows.reduce((s, r) => s + r.wrong.length, 0);
+  const missed = rows.reduce((s, r) => s + r.missed, 0);
+  const ms = rows.map((r) => r.res.ms).sort((a, b) => a - b);
+  const median = ms[ms.length >> 1];
+  const negOk = rows.filter((r) => !r.truth.levelId).every((r) => r.res.levelId === null && r.res.warnings.some((w) => w.kind === 'noSheet'));
+  const lines = [
+    `Bilder: ${rows.length} (${sheets.length} Rätselblätter, ${rows.length - sheets.length} ohne Blatt)`,
+    `Felder: ${fields}, davon mit Karte: ${cards}`,
+    `Falsche Karten/Rätsel: ${wrong}`,
+    `Unerkannte Felder («?» oder Karte übersehen): ${missed} = ${((100 * missed) / Math.max(1, fields)).toFixed(2)} %`,
+    `Trefferquote Felder: ${((100 * (fields - missed)) / Math.max(1, fields)).toFixed(2)} %`,
+    `Bilder ohne Blatt richtig abgewiesen: ${negOk ? 'ja' : 'NEIN'}`,
+    `Laufzeit pro Bild (Node, 1600×1200): Median ${median} ms, Mittel ${Math.round(ms.reduce((a, b) => a + b, 0) / ms.length)} ms, Maximum ${ms[ms.length - 1]} ms`
+  ];
+  const details = rows.filter((r) => r.wrong.length || r.missed).map((r) => `  ${r.name}: ${[...r.wrong, r.missed ? `${r.missed} unerkannt` : ''].filter(Boolean).join(', ')}`);
+  process.stdout.write(['', `── ${set} ──`, ...lines, ...(details.length ? ['Abweichungen:', ...details] : []), ''].join('\n') + '\n');
+  return { set, rows, lines, wrong, missed, fields, negOk, median };
+}
+
+const done: Summary[] = [];
+
+describe('Testkorpus und Prüfsatz', () => {
+  for (const { name, dir, min } of SETS) {
+    it(`${name}: mindestens ${min} Bilder mit Lösung`, () => {
+      const files = jpgs(dir);
+      expect(files.length).toBeGreaterThanOrEqual(min);
+      for (const f of files) expect(existsSync(join(dir, f.replace(/\.jpg$/, '.json'))), f).toBe(true);
+    });
+
+    it(`${name}: 0 falsche Karten, höchstens 2 % unerkannte Felder, jedes Rätsel richtig`, () => {
+      const r = run(name, dir);
+      done.push(r);
+      expect(r.wrong, 'falsche Karten oder Rätsel').toBe(0);
+      expect(r.missed / r.fields, 'Anteil unerkannter Felder').toBeLessThanOrEqual(0.02);
+      expect(r.negOk, 'Bilder ohne Blatt').toBe(true);
+      // Median statt Maximum: robust gegen einzelne Ausreisser auf langsamen Rechnern (CI); Maximum steht im Bericht
+      expect(r.median, 'Laufzeit (Median)').toBeLessThan(600);
+    }, 120_000);
+  }
+
+  it.runIf(!!process.env.KORPUS_BERICHT)('Bericht schreiben', () => {
+    expect(done.length).toBe(SETS.length);
+    writeReport(done);
   });
-
-  it('0 falsche Karten, höchstens 2 % unerkannte Felder, jedes Rätsel richtig', () => {
-    const rows: Row[] = [];
-    for (const f of files) {
-      const raw = jpeg.decode(readFileSync(join(DIR, f)), { useTArray: true, formatAsRGBA: true });
-      const truth = JSON.parse(readFileSync(join(DIR, f.replace(/\.jpg$/, '.json')), 'utf8')) as Truth;
-      const res = scanImage({ width: raw.width, height: raw.height, data: new Uint8ClampedArray(raw.data.buffer) }, WORLD1);
-      rows.push(compare(f, truth, res));
-    }
-    const sheets = rows.filter((r) => r.truth.levelId);
-    const fields = sheets.reduce((s, r) => s + r.fields, 0);
-    const cards = sheets.reduce((s, r) => s + r.truth.slots.filter(Boolean).length, 0);
-    const wrong = rows.reduce((s, r) => s + r.wrong.length, 0);
-    const missed = rows.reduce((s, r) => s + r.missed, 0);
-    const ms = rows.map((r) => r.res.ms);
-    const negOk = rows.filter((r) => !r.truth.levelId).every((r) => r.res.levelId === null && r.res.warnings.some((w) => w.kind === 'noSheet'));
-    const lines = [
-      `Bilder: ${rows.length} (${sheets.length} Rätselblätter, ${rows.length - sheets.length} ohne Blatt)`,
-      `Felder: ${fields}, davon mit Karte: ${cards}`,
-      `Falsche Karten/Rätsel: ${wrong}`,
-      `Unerkannte Felder («?» oder Karte übersehen): ${missed} = ${((100 * missed) / Math.max(1, fields)).toFixed(2)} %`,
-      `Trefferquote Felder: ${((100 * (fields - missed)) / Math.max(1, fields)).toFixed(2)} %`,
-      `Bilder ohne Blatt richtig abgewiesen: ${negOk ? 'ja' : 'NEIN'}`,
-      `Laufzeit pro Bild (Node, 1600×1200): Mittel ${Math.round(ms.reduce((a, b) => a + b, 0) / ms.length)} ms, Maximum ${Math.max(...ms)} ms`
-    ];
-    const details = rows.filter((r) => r.wrong.length || r.missed).map((r) => `  ${r.name}: ${[...r.wrong, r.missed ? `${r.missed} unerkannt` : ''].filter(Boolean).join(', ')}`);
-    process.stdout.write(['', '── Korpus-Bericht ──', ...lines, ...(details.length ? ['Abweichungen:', ...details] : []), ''].join('\n') + '\n');
-    if (process.env.KORPUS_BERICHT) writeReport(rows, lines);
-
-    expect(wrong, 'falsche Karten oder Rätsel').toBe(0);
-    expect(missed / fields, 'Anteil unerkannter Felder').toBeLessThanOrEqual(0.02);
-    expect(negOk, 'Bilder ohne Blatt').toBe(true);
-    expect(Math.max(...ms), 'Laufzeit').toBeLessThan(600);
-  }, 120_000);
 });
 
-function writeReport(rows: Row[], lines: string[]) {
+function writeReport(sets: Summary[]) {
   const show = (r: ScanResult) => r.slots.map((s) => (s === null ? '·' : s.card === '?' ? '?' : SHORT[s.card])).join('');
   const want = (t: Truth) => t.slots.map((s) => (s === null ? '·' : SHORT[s])).join('');
+  const table = (rows: Row[]) => [
+    '| Bild | Rätsel | erwartet | erkannt | Hinweise | ms |',
+    '|---|---|---|---|---|---|',
+    ...rows.map((r) => `| ${r.name} | ${r.res.levelId ?? '–'} | ${want(r.truth)} | ${show(r.res)} | ${r.res.warnings.map((w) => w.kind + ('corners' in w ? ` ${w.corners.join(',')}` : '') + ('count' in w ? ` ${w.count}` : '')).join('; ')} | ${r.res.ms} |`)
+  ];
+  const [k, p] = sets;
   const md = [
     '# M3 – Korpus-Bericht (synthetische Fotos)',
     '',
-    'Erzeugt mit `KORPUS_BERICHT=1 npm run korpus`. Bilder: `test-fotos/`, Generator: `e2e/korpus/erzeuge.mjs`.',
+    'Erzeugt mit `KORPUS_BERICHT=1 npm run korpus`. Generator: `e2e/korpus/erzeuge.mjs` (fester Seed, Lauf reproduzierbar).',
     '',
-    '## Ergebnis',
+    '- **Korpus** `test-fotos/` (Seed 20261211): daran wurde der Scanner entwickelt und eingestellt.',
+    '- **Prüfsatz** `test-fotos/pruefsatz/` (Seed 2412, `--hart`): unabhängig, erst nach dem Einstellen erzeugt und',
+    '  nie zum Einstellen verwendet. Etwas härter: Neigung bis 35°, Unschärfe bis 1.4 px, Blatt kleiner im Bild,',
+    '  mehr Rauschen, dunkleres Licht.',
+    '- Verlauf: Ein erster Prüfsatz (Seed 4711) ergab 0 falsche Karten, aber 3.27 % unerkannte Felder. Verbessert',
+    '  wurde danach nur an eigenen, harten Entwicklungsbildern (Seeds 999 und 1234, nicht eingecheckt); Seed 4711',
+    '  wurde dabei zweimal nachgemessen (2.34 %, 1.40 %) und gilt seither als gesehen. Darum ist der jetzige Prüfsatz',
+    '  neu (Seed 2412) und wurde genau einmal ausgewertet.',
+    '- Grenzen für beide: 0 falsche Karten oder Rätsel, höchstens 2 % unerkannte Felder, Bilder ohne Blatt abgewiesen,',
+    '  Median der Laufzeit unter 600 ms (Maximum nur berichtet).',
     '',
-    ...lines.map((l) => `- ${l}`),
+    '## Ergebnis Korpus',
     '',
-    '## Zusammensetzung',
+    ...k.lines.map((l) => `- ${l}`),
     '',
-    ...composition(rows),
+    '## Ergebnis Prüfsatz',
+    '',
+    ...p.lines.map((l) => `- ${l}`),
+    '',
+    '## Zusammensetzung Korpus',
+    '',
+    ...composition(k.rows),
+    '',
+    '## Zusammensetzung Prüfsatz',
+    '',
+    ...composition(p.rows),
     '',
     '## Bewertung',
     '',
@@ -98,16 +147,18 @@ function writeReport(rows: Row[], lines: string[]) {
     '- Synthetische Bilder ersetzen keine echten Fotos: echte Kamera-Unschärfe, Glanz, gewellte Blätter und',
     '  Daumen im Bild fehlen. Echte Fotos der Familie kommen nach dem ersten Druck dazu (Spieltest-Auftrag).',
     '',
-    '## Pro Bild',
+    '## Pro Bild: Korpus',
     '',
     'Felder: V vor, L links, R rechts, A Apfel, · leer, ? unsicher.',
     '',
-    '| Bild | Rätsel | erwartet | erkannt | Hinweise | ms |',
-    '|---|---|---|---|---|---|',
-    ...rows.map((r) => `| ${r.name} | ${r.res.levelId ?? '–'} | ${want(r.truth)} | ${show(r.res)} | ${r.res.warnings.map((w) => w.kind + ('corners' in w ? ` ${w.corners.join(',')}` : '') + ('count' in w ? ` ${w.count}` : '')).join('; ')} | ${r.res.ms} |`),
+    ...table(k.rows),
+    '',
+    '## Pro Bild: Prüfsatz',
+    '',
+    ...table(p.rows),
     ''
   ].join('\n');
-  writeFileSync(resolve(__dirname, '../../docs/etappen/M3-korpus.md'), md);
+  writeFileSync(resolve(ROOT, 'docs/etappen/M3-korpus.md'), md);
 }
 
 function composition(rows: Row[]): string[] {

@@ -14,6 +14,7 @@ export type SlotRead = { card: CardKind; confidence: number } | { card: '?'; con
 export type ScanWarning =
   | { kind: 'missingCorner'; corners: number[] } // 0 oben links, 1 oben rechts, 2 unten rechts, 3 unten links; [] = Ecken unstimmig
   | { kind: 'noSheet' }                          // kein Eckmarker und kein Rätselmarker
+  | { kind: 'cardSheet' }                        // zusätzlich zu noSheet: viele Kartenmarker, also wohl der Kartenbogen
   | { kind: 'noLevel' }                          // Ecken ja, Rätselmarker nicht lesbar
   | { kind: 'unknownLevel'; id: string }          // Rätselmarker gelesen, Rätsel gibt es nicht
   | { kind: 'outsideSlot'; count: number };       // Karten ausserhalb der Felder

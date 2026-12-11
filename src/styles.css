@@ -152,17 +152,11 @@ svg { display: block; }
 
 /* Sucher: Kamerabild vollflächig, Rahmen für das A4-Blatt quer */
 .foto { position: fixed; inset: 0; background: #14122a; color: #fff; overflow: hidden; }
-.foto .feed { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.foto .feed { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; } /* ganzes Kamerabild sichtbar, wie es der Scanner sieht */
 .foto.cam-none .feed, .foto.cam-starting .feed { visibility: hidden; }
 .foto .dots { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .foto .dots circle { fill: var(--go); stroke: #fff; stroke-width: 4; }
-.guide { position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%); aspect-ratio: 297 / 210;
-  width: min(84vw, 62vh * 1.414); width: min(84vw, 62dvh * 1.414); pointer-events: none; }
-.guide span { position: absolute; width: 18%; height: 25%; border: 0 solid var(--sun); filter: drop-shadow(0 0 3px rgba(0,0,0,.6)); }
-.guide span:nth-child(1) { left: 0; top: 0; border-width: 7px 0 0 7px; border-top-left-radius: 14px; }
-.guide span:nth-child(2) { right: 0; top: 0; border-width: 7px 7px 0 0; border-top-right-radius: 14px; }
-.guide span:nth-child(3) { right: 0; bottom: 0; border-width: 0 7px 7px 0; border-bottom-right-radius: 14px; }
-.guide span:nth-child(4) { left: 0; bottom: 0; border-width: 0 0 7px 7px; border-bottom-left-radius: 14px; }
+.dots .guide { fill: none; stroke: var(--sun); stroke-linecap: round; stroke-linejoin: round; }
 .fbar { position: absolute; z-index: 2; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 14px;
   padding: calc(12px + var(--safe-t)) max(3vw, 16px) 24px; background: linear-gradient(rgba(20,18,42,.75), transparent); }
 .fbar .round.ghost { background: rgba(255,255,255,.9); color: var(--ink); }
@@ -193,6 +187,17 @@ svg { display: block; }
 .qcard { background: #fff3c4; color: var(--ink); font: 600 48px Fredoka, sans-serif; border: 4px dashed #e0a800; box-shadow: none; }
 .seenprog li.err .slotcard { box-shadow: 0 0 0 4px #ff5d5d; animation: wobble .4s 2; }
 .hint.warn { color: #ffd23f; font-weight: 800; min-height: 0; margin-top: 0; }
+.hint.info { color: #cfcbe8; min-height: 0; margin-top: 0; }
+.seen .controls .go:disabled { opacity: 1; }
+.seenprog li.on .slotcard { transform: none; box-shadow: 0 0 0 4px var(--sun); }
+/* Auswahl beim Antippen eines Feldes: nur erlaubte Karten plus «leer» */
+.win.picker { color: var(--ink); max-width: 560px; }
+.win.picker h2 { font-size: 30px; }
+.choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 6px 0; }
+.choice { width: 96px; height: 112px; padding: 0; border-radius: 16px; }
+.choice.cur { box-shadow: 0 0 0 4px var(--sun), 0 0 0 6px var(--ink); }
+.choice .card .lbl { font-size: 16px; }
+.emptycard { background: #f1ecdc; color: var(--soft); border: 3px dashed #b8b096; box-shadow: none; }
 .seen .controls { flex-wrap: wrap; }
 .seen .controls .go { min-width: 240px; white-space: nowrap; }
 .seen .controls .go.alt { font-size: 22px; }

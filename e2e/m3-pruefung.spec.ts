@@ -254,7 +254,7 @@ test('K1: Kamera verweigert → freundliche Meldung, «Foto auswählen» als Hau
   });
   await page.goto('./#foto');
   await page.reload();
-  await expect(page.getByText('Die Kamera ist hier nicht offen.')).toBeVisible();
+  await expect(page.getByText('Hier gibt es keine Kamera. Du kannst ein Foto auswählen.')).toBeVisible();
   const pick = page.getByRole('button', { name: 'Foto auswählen', exact: true });
   await expect(pick).toBeVisible();
   await expect(pick).not.toHaveClass(/\balt\b/);
@@ -371,12 +371,11 @@ test('K6: echte Bilder ohne Blatt (Tisch, Kartenbogen, lose Karten) ergeben je e
     await waehleFoto(page, join(KORPUS, `${n}.jpg`));
     await expect.poll(() => scans(page).then((s) => s.length), { timeout: 15_000 }).toBe(1);
     await expect(seen(page)).toHaveCount(0);
-    await expect(page.getByRole('status')).toHaveText(/Ich finde kein Rätselblatt|Ich sehe nicht, welches Rätsel/);
+    await expect(page.getByRole('status')).toHaveText(/Ich finde kein Rätselblatt|Ich sehe nicht, welches Rätsel|Das ist der Kartenbogen/);
   }
 });
 
 test('F1: Foto mit nur halbem Blatt (zwei Ecken fehlen, Rätselmarker sichtbar) nennt die Ecken statt «Ich sehe keine Karte»', async ({ page }) => {
-  test.fail(true, 'Befund F1: FotoScreen.onFile behandelt levelId ohne gelesene Felder als Erfolg');
   await page.goto('./#foto');
   await page.reload();
   // rechte Hälfte von w1-02-04: Scanner liefert levelId w1-02, slots [], missingCorner [2,3] (siehe m3-pruefung.test.ts)
@@ -403,6 +402,7 @@ test('Schnelles Doppeltippen auf «Los» in der Bestätigung: ein Ablauf, ein Si
   await page.goto('./#foto');
   await waehleFoto(page);
   await expect(page.getByRole('heading', { name: 'Ich sehe 3 Karten' })).toBeVisible();
+  await expect(los(page)).toBeEnabled(); // «Los» ist nach dem Erscheinen kurz gesperrt (F2)
   const box = (await los(page).boundingBox())!;
   // zweimal im selben Task (Skript) und dann ein echtes zweites Tippen an dieselbe Stelle kurz danach
   await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent?.trim() === 'Los')!; b.click(); b.click(); });
@@ -416,7 +416,6 @@ test('Schnelles Doppeltippen auf «Los» in der Bestätigung: ein Ablauf, ein Si
 
 test('F2: Doppeltippen auf «Ja, zu …» im Wechsel-Dialog überspringt die Bestätigung nicht', async ({ page }) => {
   // nur quer: dort liegt «Los» der Bestätigung genau unter «Ja, zu …»; hoch nicht
-  test.fail(!test.info().project.name.includes('hoch'), 'Befund F2: zweites Tippen trifft «Los» der Bestätigung, Pip läuft ungesehen los');
   await scannerLiefert(page, ergebnis('w1-04', ['move', 'pick']));
   await page.goto('./#foto/w1-03');
   await page.reload();
@@ -476,7 +475,7 @@ test('Layout ohne Scrollen, Touch-Ziele ≥ 44 px: Weltkarte, Rätsel mit Foto-K
   await page.getByRole('button', { name: 'Foto', exact: true }).click();
   await passt(page, 'Sucher');
   await waehleFoto(page);
-  await expect(page.getByRole('heading', { name: 'Ich sehe 13 Karten' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ich sehe 11 Karten und 2 Felder, bei denen ich unsicher bin' })).toBeVisible();
   await los(page).click();
   await expect(page.locator('.seenprog li.err')).toHaveCount(2);
   await passt(page, 'Bestätigung 13 Felder mit Fehler');

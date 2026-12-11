@@ -21,6 +21,9 @@ Du machst aus einem Foto zuverlässig eine Liste erkannter Karten. Alles läuft 
   und Fehlzuordnungen werden ausgegeben. Ziel: 0 falsche Karten, ≤ 2 % unerkannte Felder.
 - Marker-IDs sind in `src/print` und `src/scan` aus derselben Quelle abgeleitet.
 - Lieber «nicht erkannt» melden als falsch raten.
+- Parameter nur am Einstellsatz (`test-fotos/`) abstimmen; der Prüfsatz (`test-fotos/pruefsatz/`, anderer Seed) bleibt unberührt
+  und wird getrennt berichtet.
+- Jede Änderung auch im gebauten Worker prüfen (`e2e/foto.spec.ts` mit echtem Korpusbild): Vitest allein reicht nicht.
 
 ## Abgabe
 Korpus-Bericht (Anzahl Fotos, Trefferquote, Fehlzuordnungen, Laufzeit) und Tests grün.
