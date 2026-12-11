@@ -18,7 +18,7 @@ Läuft als PWA: installierbar, offline nutzbar, keine Fotos verlassen das Gerät
 | M3 | Foto und Erkennung | offen |
 | M4–M7 | Design und Klang, Schleifen, Stecksystem, Funktionen und Variablen | offen |
 
-Details: [docs/konzept.md](docs/konzept.md)
+Details: [docs/konzept.md](docs/konzept.md) · Entwicklung mit KI-Rollen: [docs/entwicklung.md](docs/entwicklung.md)
 
 ## Entwickeln
 
@@ -26,6 +26,7 @@ Details: [docs/konzept.md](docs/konzept.md)
 npm install
 npm run dev      # lokaler Server
 npm test         # Spielkern und Level-Prüfung
+npm run check    # Typen, Unit-Tests, End-to-End (iPad quer/hoch)
 npm run build    # Produktionsbuild nach dist/
 ```
 

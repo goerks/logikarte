@@ -5,5 +5,7 @@
 - `src/core` bleibt frei von UI, DOM und Speicher. Jede Regeländerung braucht einen Test.
 - Neue Rätsel: `npm test` muss bestätigen, dass `best` der Löserwert ist.
 - Keine Fotos oder Daten über das Kind ins Netz. Kein Tracking.
-- Vor dem Commit: `npm test` und `npm run build`.
+- Vor dem Commit: `npm run check` und `npm run build`.
 - Konzept und Meilensteine: docs/konzept.md
+- Entwicklung in Etappen mit Rollen: docs/entwicklung.md, Rollen in .claude/agents, Ablauf mit `/etappe Mx`.
+- Prüfen: `npm run check` (Typen, Unit-Tests, End-to-End im iPad-Format).
