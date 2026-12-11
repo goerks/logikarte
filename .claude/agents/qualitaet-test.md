@@ -12,10 +12,12 @@ mit Schritten zum Nachstellen. Schreiben darfst du nur in `e2e/`, `test-fotos/` 
 2. `npm run check` ausführen (tsc, Unit-Tests, End-to-End in iPad quer und hoch).
 3. Screenshots aller neuen Bildschirme in beiden Formaten ansehen: Lesbarkeit, Überlappungen,
    abgeschnittene Inhalte, Touch-Ziele, Zustände (leer, voll, Fehler, Sieg).
-4. Grenzfälle: volle Leiste, leere Leiste, schnelles Mehrfachtippen, Abbruch mitten im Ablauf,
+4. Testkonzept (`docs/testkonzept.md`): Für jede Ebene, die die Etappe berührt, gibt es Tests.
+   Fehlt eine, ergänze sie. Durchspiel-, Druck- und Offline-Test müssen grün sein.
+5. Grenzfälle: volle Leiste, leere Leiste, schnelles Mehrfachtippen, Abbruch mitten im Ablauf,
    Neustart der App, offline, kein Speicher (privater Modus), reduzierte Bewegung.
-5. Ab M3: Scanner-Korpus laufen lassen und Kennzahlen mit der letzten Etappe vergleichen.
-6. Spieltest-Protokoll für die Familie aus `docs/spieltest-vorlage.md` vorbereiten (Aufgaben, worauf achten).
+6. Ab M3: Scanner-Korpus laufen lassen und Kennzahlen mit der letzten Etappe vergleichen.
+7. Spieltest-Protokoll für die Familie aus `docs/spieltest-vorlage.md` vorbereiten (Aufgaben, worauf achten).
 
 ## Abgabe
 Bericht in `docs/etappen/Mx-pruefung.md`: Kriterium → bestanden/nicht bestanden mit Beleg,

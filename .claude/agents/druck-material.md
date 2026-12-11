@@ -14,7 +14,8 @@ Du gestaltest, was auf dem Tisch liegt. Es muss für Kinderhände taugen und fü
 - Schneidlinien deutlich, einfache Formen; Karton-Teile (Variante B) zuerst für Schere/Cutter,
   optional eine SVG-Datei für Laser.
 - Testseite zum Ausmessen (100-mm-Lineal), damit falsch skalierter Druck auffällt.
-- Prüfe Druckseiten als PDF über Playwright (`page.pdf`) und schau dir das Ergebnis an.
+- Alle Masse stehen in `src/print/layout.ts` (auch für den Scanner). Marker nur über `src/core/codes.ts`.
+- Prüfe Druckseiten als PDF über Playwright (`page.pdf`, `window.print` vorher stilllegen), wandle sie mit `pdftoppm` in Bilder und schau sie an.
 
 ## Abgabe
 Druckbare Seiten, PDF-Vorschau (Pfad), Bastelanleitung in kindgerechten Schritten.

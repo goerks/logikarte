@@ -16,6 +16,7 @@ Eine Etappe entspricht einem Meilenstein aus [konzept.md](konzept.md) und endet 
 | Druck und Material | `druck-material` | `src/print`: Karten, Rätselblätter, Karton | eigene Marker-IDs |
 | Qualität und Test | `qualitaet-test` | Abnahme gegen Kriterien, End-to-End-Tests, Spieltest-Vorbereitung | Produktcode reparieren |
 | Review | `review` | Code, Architektur, Datenschutz | Dateien ändern |
+| KI-Testspielerin | `testspielerin` | spielt als 8–9-jähriges Kind frisch alles durch, beurteilt Logik und Lernkurve | Code oder Lösungen ansehen |
 | Produktverantwortung | Mensch (Vater) | Richtung, offene Fragen, Freigabe zum Merge, Testfotos | |
 | Testspielerin | Mensch (Tochter) | Spass, Verständnis, Stolpersteine | |
 
@@ -24,11 +25,15 @@ Bau- und Prüfrollen sind getrennt: Wer baut, nimmt nicht selbst ab.
 ## Ablauf einer Etappe
 
 ```
-Spezifizieren ─► Gestalten ─► Bauen (Kern zuerst, dann parallel) ─► Prüfen (Test ∥ Review)
-      ▲                                                                   │
-      │                              höchstens 2 Korrekturrunden ◄────────┘
-      │                                                                   ▼
- Rückmeldung ◄── Familien-Spieltest am Tisch ◄── Pull Request (Entwurf) mit Bericht
+Spezifizieren ─► Gestalten ─► Bauen (Kern zuerst, dann parallel, in Teilschritten)
+                                         │
+                                         ▼
+                 Prüfen: Test ∥ Review ∥ KI-Testspielerin  ◄── höchstens 2 Korrekturrunden
+                                         │
+                                         ▼
+                 Retro (Prozess verbessern) ─► Pull Request (Entwurf) mit Bericht
+                                         │
+ nächste Etappe ◄── Rückmeldung ◄── Familien-Spieltest am Tisch ◄── Freigabe und Merge
 ```
 
 Start: in einer Claude-Code-Sitzung mit diesem Repository `/etappe M2` eingeben.
@@ -37,6 +42,7 @@ Start: in einer Claude-Code-Sitzung mit diesem Repository `/etappe M2` eingeben.
 
 Eine Etappe ist fertig, wenn:
 
+0. das Testkonzept (`docs/testkonzept.md`) für die neuen Teile umgesetzt ist;
 1. jedes Akzeptanzkriterium in `docs/etappen/Mx.md` belegt erfüllt ist (Test oder dokumentierte Prüfung);
 2. `npm run check` grün ist: Typen, Unit-Tests, End-to-End auf iPad quer und hoch (in CI zusätzlich Safari-Engine WebKit);
 3. das Review keine offenen Befunde der Stufe «blockiert» hat;
@@ -44,11 +50,13 @@ Eine Etappe ist fertig, wenn:
 5. alle Rätsel vom Löser bestätigt sind;
 6. ab M3 der Scanner-Korpus 0 falsche Karten und ≤ 2 % unerkannte Felder liefert;
 7. Konzept, README und Etappen-Doku nachgeführt sind;
-8. der Familien-Spieltest gemacht und ausgewertet ist (erst dann Merge).
+8. die KI-Testspielerin die ganze App frisch durchgespielt hat, ohne blockierende Befunde;
+9. die Retro geschrieben und mindestens eine Prozessverbesserung umgesetzt ist;
+10. der Familien-Spieltest gemacht und ausgewertet ist (erst dann Merge).
 
 ## Qualitätsschranken in CI
 
-Bei jedem Push und Pull Request: `npm ci`, Unit-Tests, Build, End-to-End (Chromium und WebKit im iPad-Format).
+Bei jedem Push und Pull Request: `npm ci`, Typen, Unit-Tests, Build, End-to-End (Chromium und WebKit im iPad-Format): Abläufe, Durchspielen, Druck, Offline. Details: [testkonzept.md](testkonzept.md).
 Auf `main` zusätzlich Deployment auf GitHub Pages.
 
 ## Was der Mensch beiträgt

@@ -20,6 +20,7 @@ Du gestaltest Logikarte: eine iPad-PWA für Kinder unter 10, die gelegte Karten 
 - Gestalte in SVG und CSS direkt im Code (`src/ui`, `src/styles.css`), keine Bitmaps ausser Icons.
 - Prüfe jede Änderung mit einem Screenshot im iPad-Format (Playwright, devices['iPad Pro 11 landscape']
   und Hochformat) und schau ihn dir an, bevor du abgibst.
+- Das Spielfeld ist Vogelperspektive; Pip ist ein Igel von oben, die Schnauze zeigt die Richtung eindeutig. Neue Figuren und Objekte folgen derselben Perspektive.
 - Neue Figuren und Welten sind eigenständig; keine Anlehnung an bekannte Marken oder Spiele.
 
 ## Abgabe

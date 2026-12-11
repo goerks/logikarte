@@ -24,8 +24,11 @@ Nur wenn die Etappe neue Bildschirme, Spielteile oder Druckstücke bringt.
 - Jede Rolle bekommt: Spezifikation, betroffene Dateien, was sie nicht ändern darf.
 - Nach jedem Beitrag: `npm run check`. Rot wird sofort behoben, bevor die nächste Rolle startet.
 
-## 4. Prüfen  (qualitaet-test und review, parallel)
-- Beide bekommen nur die Spezifikation und den Diff, nicht deine Einschätzung.
+## 4. Prüfen  (qualitaet-test, review und testspielerin, parallel)
+- Vorher bauen und die App starten: `npm run build && npx vite preview --port 4173` im Hintergrund.
+- qualitaet-test und review bekommen nur die Spezifikation und den Diff, nicht deine Einschätzung.
+- testspielerin startet immer als neuer Agent mit leerem Wissen: nur Etappe, App-Adresse und ihr Werkzeug,
+  keine Lösungen, keine Spezifikation. Ihr Bericht zählt wie ein Review: «blockiert» muss behoben werden.
 - Befunde «blockiert» und «sollte» gehen an die zuständige Bau-Rolle zurück. Höchstens zwei Runden;
   was danach offen ist, kommt als bekanntes Problem in den Pull Request.
 
@@ -35,6 +38,15 @@ Nur wenn die Etappe neue Bildschirme, Spielteile oder Druckstücke bringt.
   Akzeptanzkriterien mit Status, Screenshots/PDF, Prüfbericht, Annahmen, Spieltest-Auftrag.
 - Dem Menschen in wenigen Sätzen sagen: was ist neu, was soll am Tisch getestet werden, was ist offen.
 
-## 6. Spieltest und Abschluss  (Mensch)
+## 6. Retro  (Projektleitung)
+Vor dem Pull Request `docs/retros/<Mx>.md` nach `docs/retros/_vorlage.md`: Messwerte, was gut lief, was hakte.
+Mindestens eine konkrete Verbesserung an Rollen (`.claude/agents`), diesem Skill oder den Vorlagen gleich
+umsetzen und im Pull Request nennen. Rückmeldungen des Familien-Spieltests der letzten Etappe gehören hier hinein.
+
+## 7. Spieltest und Abschluss  (Mensch)
 Familien-Spieltest mit `docs/spieltest-vorlage.md`. Rückmeldung wird als Befund in die nächste Etappe
 übernommen. Gemergt wird erst nach Freigabe durch den Menschen.
+
+## Teilschritte statt Grossbaustelle
+Grosse Etappen in Funktionsschritte teilen (z.B. M2: Code-System → Druckblätter → Druckansicht → Tests).
+Jeder Schritt endet mit grünem `npm run check` und einem eigenen Commit, damit Fehler früh auffallen.

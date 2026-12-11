@@ -19,7 +19,8 @@ das spielerisch Programmieren lernt. Das Denken passiert am Tisch, das Tablet is
   (z.B. Schleife erst nach Rätseln mit vielen gleichen Karten).
 - `best` ist immer der Wert des Lösers; `npm test` muss grün sein.
 - `maxCards` lässt Raum zum Ausprobieren (etwa best + 3), aber nicht so viel, dass Raten reicht.
-- Rätsel müssen auch auf Papier funktionieren: höchstens 8×6 Felder, gut erkennbare Objekte.
+- Rätsel müssen auch auf Papier funktionieren: höchstens 6×4 Felder bei voller Grösse (sonst kleinere Felder), höchstens 15 Karten (`MAX_SLOTS`), gut erkennbare Objekte. `layout.test.ts` prüft das.
+- Neue Rätsel bekommen ihre ID `wX-NN` fortlaufend; daraus folgen Code und Marker (`docs/codes.md`). IDs nie umnummerieren: gedruckte Blätter verweisen darauf.
 
 ## Abgabe
 Spezifikation, Rätsel und eine kurze Notiz: welche Rätsel neu sind, welche Idee jedes trägt,

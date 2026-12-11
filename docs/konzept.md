@@ -11,6 +11,9 @@ Gelegte Karten werden mit einem Foto digitalisiert und als Animation abgespielt.
 - PWA für iPad, offline. Ein Webservice ist optional und wird nicht vorausgesetzt.
 - Erkennung über gedruckte Marker (ArUco) auf jeder Karte und vier Eckmarker auf der Unterlage.
   Auf dem Gerät, ohne Internet und ohne KI. Fotos verlassen das Gerät nie.
+- Figur: Pip, ein Igel, in Vogelperspektive wie das Spielfeld. Die Schnauze zeigt die Laufrichtung.
+- Jedes Rätsel hat einen Code für Menschen («1-3») und einen Marker für die Kamera, siehe [codes.md](codes.md).
+  Gedruckte Blätter lassen sich so jederzeit dem Rätsel in der App zuordnen.
 - Ein Programmbaum für A und B: Bei A gibt die Leiste die Reihenfolge vor, bei B die Lage
   (von oben nach unten, Einrückung = gehört in die Schleife).
 
@@ -46,6 +49,6 @@ Endlosschleifen werden nach 500 Schritten gestoppt.
 ## Offene Punkte
 
 - Alter und Lesefähigkeit des Kindes (Annahme: nur Symbole, Texte werden vorgelesen)
-- Figur und Welt (Annahme: Pip auf der Wiese)
+- Figur und Welt: Pip der Igel auf der Wiese (entschieden in M2)
 - iPad-Modell und Drucker
 - Herstellung des Kartons für B (Hand oder Laser)
