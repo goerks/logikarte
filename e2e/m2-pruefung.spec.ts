@@ -28,14 +28,23 @@ async function druckvorschau(page: Page, knopf: string | RegExp) {
 async function leseMarker(page: Page) {
   return page.locator('.printroot .marker').evaluateAll((els) => els.map((g) => {
     const white = g.querySelector('rect')!;
-    const cells = [...g.querySelectorAll('g rect')];
+    const cells = [...g.querySelectorAll(':scope > g > rect')];
     const size = (Number(white.getAttribute('width')) * 8) / 10, c = size / 8;
     const x0 = Number(white.getAttribute('x')) + c, y0 = Number(white.getAttribute('y')) + c;
     const grid = Array.from({ length: 8 }, () => Array(8).fill(false) as boolean[]);
     for (const r of cells) grid[Math.round((Number(r.getAttribute('y')) - y0) / c)][Math.round((Number(r.getAttribute('x')) - x0) / c)] = true;
-    const box = g.querySelector('g')!.getBoundingClientRect();
+    const box = g.querySelector(':scope > g')!.getBoundingClientRect();
     return { id: Number(g.getAttribute('data-marker')), grid, w: box.width, h: box.height };
   }));
+}
+
+/**
+ * Rätsel per Adresse öffnen. Neu laden, weil ein Hash-Wechsel direkt nach dem Laden verloren gehen kann
+ * (Bericht M2-pruefung, F3: hashchange vor dem Effekt, der den Listener setzt).
+ */
+async function oeffne(page: Page, id: string) {
+  await page.goto(`./#${id}`);
+  await page.reload();
 }
 
 const drehe = (g: boolean[][]) => g[0].map((_, i) => g.map((row) => row[i]).reverse());
@@ -163,8 +172,9 @@ test.describe('K4/K5 Code in der App', () => {
     }
     for (const def of WORLD1) {
       const code = puzzleCode(def.id);
-      await page.goto(`./#${def.id}`);
-      await expect(page.getByLabel(`Rätsel ${code}`)).toHaveText(code);
+      await oeffne(page, def.id);
+      await expect(page.locator('.codebadge')).toHaveText(`Rätsel ${code}`);
+      await expect(page.locator('.codebadge')).toContainText(code);
       await expect(page.getByRole('heading', { level: 1, name: def.title })).toBeVisible();
     }
   });
@@ -173,7 +183,7 @@ test.describe('K4/K5 Code in der App', () => {
 test.describe('K9 Pip schaut in Laufrichtung', () => {
   test('nach jeder Drehung zeigt Pip in die neue Richtung', async ({ page }) => {
     await frisch(page);
-    await page.goto('./#w1-02');
+    await oeffne(page, 'w1-02');
     const pip = page.locator('svg.board g.pip');
     await expect(pip).toHaveAttribute('style', /rotate\(0deg\)/);
     await lege(page, 'RRLLL');
@@ -189,7 +199,7 @@ test.describe('Grenzfälle', () => {
   });
 
   test('volle Leiste: weitere Karten werden nicht angenommen, Kartenknöpfe gesperrt, Lösung läuft trotzdem', async ({ page }) => {
-    await page.goto('./#w1-05');
+    await oeffne(page, 'w1-05');
     const def = WORLD1[4];
     await lege(page, def.solution);
     await lege(page, 'FFF');
@@ -200,8 +210,9 @@ test.describe('Grenzfälle', () => {
   });
 
   test('schnelles Mehrfachtippen auf «Los» startet Pip nur einmal', async ({ page }) => {
-    await page.goto('./#w1-02');
+    await oeffne(page, 'w1-02');
     await lege(page, WORLD1[1].solution);
+    await page.getByRole('button', { name: 'Los' }).scrollIntoViewIfNeeded();
     const box = (await page.getByRole('button', { name: 'Los' }).boundingBox())!;
     for (let i = 0; i < 4; i++) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect(page.getByRole('heading', { name: 'Geschafft!' })).toBeVisible({ timeout: 10_000 });
@@ -211,11 +222,11 @@ test.describe('Grenzfälle', () => {
   });
 
   test('mitten im Ablauf zur Karte: kein Stern, kein Dialog, Rätsel startet danach frisch', async ({ page }) => {
-    await page.goto('./#w1-02');
+    await oeffne(page, 'w1-02');
     await lege(page, WORLD1[1].solution);
     await page.getByRole('button', { name: 'Los' }).click();
     await page.waitForTimeout(800);
-    await page.getByRole('button', { name: 'Zur Karte' }).click();
+    await page.getByRole('button', { name: 'Zur Weltkarte' }).click();
     await page.waitForTimeout(5000);
     await expect(page.getByText('3 von 15 Sternen')).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -225,12 +236,12 @@ test.describe('Grenzfälle', () => {
   });
 
   test('mitten im Ablauf anderes Rätsel per Adresse: alter Ablauf stoppt', async ({ page }) => {
-    await page.goto('./#w1-01');
+    await oeffne(page, 'w1-01');
     await lege(page, 'FFF');
     await page.getByRole('button', { name: 'Los' }).click();
     await page.waitForTimeout(700);
     await page.evaluate(() => { location.hash = 'w1-02'; });
-    await expect(page.getByLabel('Rätsel 1-2')).toBeVisible();
+    await expect(page.locator('.codebadge')).toHaveText('Rätsel 1-2');
     await page.waitForTimeout(3000);
     await expect(page.locator('svg.board g.pip')).toHaveAttribute('style', /translate\(50px, 250px\) rotate\(0deg\)/);
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -250,14 +261,14 @@ test.describe('Grenzfälle', () => {
 
   test('reduzierte Bewegung: Rätsel lässt sich lösen', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('./#w1-02');
+    await oeffne(page, 'w1-02');
     await lege(page, WORLD1[1].solution);
     await page.getByRole('button', { name: 'Los' }).click();
     await expect(page.getByRole('heading', { name: 'Geschafft!' })).toBeVisible({ timeout: 5000 });
   });
 
   test('Sieg-Dialog: Knöpfe gross genug', async ({ page }) => {
-    await page.goto('./#w1-02');
+    await oeffne(page, 'w1-02');
     await lege(page, WORLD1[1].solution);
     await page.getByRole('button', { name: 'Los' }).click();
     const dialog = page.getByRole('dialog');
@@ -273,7 +284,7 @@ test.describe('Grenzfälle', () => {
     test.fail(info.project.name.includes('hoch'), 'F1: «Los» im Hochformat unterhalb des sichtbaren Bereichs');
     const vh = page.viewportSize()!.height;
     for (const def of WORLD1) {
-      await page.goto(`./#${def.id}`);
+      await oeffne(page, def.id);
       await lege(page, 'F'.repeat(def.maxCards));
       const box = (await page.getByRole('button', { name: 'Los' }).boundingBox())!;
       expect(box.y + box.height, `${def.id}`).toBeLessThanOrEqual(vh);
