@@ -65,7 +65,8 @@ test.describe('K1 Drucken', () => {
     }
   });
 
-  test('Seitengrösse aus dem CSS ist A4 quer (auch wenn das iPad hochkant gehalten wird)', async ({ page }) => {
+  test('Seitengrösse aus dem CSS ist A4 quer (auch wenn das iPad hochkant gehalten wird)', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'PDF-Erzeugung gibt es nur in Chromium; die Seitengrösse wird dort geprüft');
     await druckvorschau(page, 'Alles drucken');
     const pdf = (await page.pdf({ preferCSSPageSize: true, printBackground: true })).toString('latin1');
     const boxes = [...pdf.matchAll(/\/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)\s*\]/g)].map((m) => [Number(m[1]), Number(m[2])]);

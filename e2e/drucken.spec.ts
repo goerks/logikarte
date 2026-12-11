@@ -18,7 +18,8 @@ test.describe('Druckmaterial', () => {
     for (const def of WORLD1) await expect(page.locator(`[data-doc="${def.id}"]`)).toBeVisible();
   });
 
-  test('Alles drucken ergibt eine A4-Seite pro Blatt in Originalgrösse', async ({ page }) => {
+  test('Alles drucken ergibt eine A4-Seite pro Blatt in Originalgrösse', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'PDF-Erzeugung gibt es nur in Chromium; die Seitengrösse wird dort geprüft');
     await page.getByRole('button', { name: 'Alles drucken' }).click();
     await page.emulateMedia({ media: 'print' });
     const pages = page.locator('.printroot .page');
