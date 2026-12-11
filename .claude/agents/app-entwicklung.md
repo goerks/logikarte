@@ -16,3 +16,8 @@ Du baust die App: Preact + TypeScript + Vite, PWA mit vite-plugin-pwa, Ziel iPad
 
 ## Abgabe
 `npm run check` grün (tsc, Unit-Tests, End-to-End). Screenshot des neuen Ablaufs im iPad-Format.
+
+## Lehren aus M2
+- Media-Queries für Hochformat stehen am Ende von `styles.css`; sonst überschreiben spätere Regeln sie unbemerkt.
+- Beim Hash-Routing den aktuellen Hash nach dem Registrieren des Listeners noch einmal lesen (Wettlauf beim Start).
+- Jeden neuen Bildschirm quer und hoch ansehen, bevor er zur Prüfung geht.

@@ -12,10 +12,11 @@ test.beforeEach(async ({ page }) => {
   await page.reload();
 });
 
-test('Weltkarte zeigt Welt 1, nur Rätsel 1 ist offen', async ({ page }) => {
+test('Weltkarte zeigt Welt 1, alle Rätsel sind offen, 1-1 ist als Nächstes markiert', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Logikarte' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Rätsel 1-1:/ })).toBeEnabled();
-  await expect(page.getByRole('button', { name: /Rätsel 1-2:.*gesperrt/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Rätsel 1-1:.*als Nächstes$/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Rätsel 1-3:/ })).toBeEnabled();
 });
 
 test('Rätsel 1 lösen gibt 3 Sterne und schaltet Rätsel 2 frei', async ({ page }) => {
@@ -26,7 +27,7 @@ test('Rätsel 1 lösen gibt 3 Sterne und schaltet Rätsel 2 frei', async ({ page
   await expect(dialog.getByRole('heading', { name: 'Geschafft!' })).toBeVisible({ timeout: 8000 });
   await expect(dialog.getByLabel('3 von 3 Sternen')).toBeVisible();
   await page.goto('./');
-  await expect(page.getByRole('button', { name: /Rätsel 1-2: Um die Ecke$/ })).toBeEnabled();
+  await expect(page.getByRole('button', { name: /Rätsel 1-2: Um die Ecke, als Nächstes$/ })).toBeEnabled();
   await expect(page.getByText('3 von 15 Sternen')).toBeVisible();
 });
 

@@ -17,6 +17,7 @@ export function App() {
   useEffect(() => {
     const on = () => setRoute(readHash());
     window.addEventListener('hashchange', on);
+    on(); // Adresse kann sich vor dem Anmelden geändert haben
     return () => window.removeEventListener('hashchange', on);
   }, []);
 

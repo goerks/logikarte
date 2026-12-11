@@ -94,9 +94,11 @@ export function LevelScreen({ level, index, total, best, onBack, onNext, onWin }
         if (done?.itemsLeft) return 'Ein Apfel fehlt noch. Lege die Apfel-Karte, wenn Pip auf dem Apfel steht.';
         return 'Die Karten sind fertig, aber Pip ist noch nicht beim Stern.';
       case 'limit': return 'Das Programm hört nicht mehr auf. Pip macht eine Pause.';
-      default: return cards.length ? 'Fertig? Dann drücke auf «Los».' : 'Tippe unten auf eine Karte. Sie kommt in die Leiste.';
+      default:
+        if (cards.length >= def.maxCards) return 'Die Leiste ist voll. Fertig? Dann drücke auf «Los». Oder tippe eine Karte in der Leiste an, um sie wegzunehmen.';
+        return cards.length ? 'Fertig? Dann drücke auf «Los».' : 'Tippe unten auf eine Karte. Sie kommt in die Leiste.';
     }
-  }, [phase, errAt, bumpEdge, done, missPick, cards.length]);
+  }, [phase, errAt, bumpEdge, done, missPick, cards.length, def.maxCards]);
 
   const slots = Array.from({ length: def.maxCards }, (_, i) => cards[i]);
   const running = phase === 'running';

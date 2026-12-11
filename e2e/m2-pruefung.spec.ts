@@ -279,9 +279,7 @@ test.describe('Grenzfälle', () => {
     }
   });
 
-  test('«Los» ist bei leerer und voller Leiste ohne Scrollen erreichbar', async ({ page }, info) => {
-    // Bekannter Fehler (Bericht M2-pruefung, F1): im Hochformat liegt «Los» unter dem Bildschirmrand.
-    test.fail(info.project.name.includes('hoch'), 'F1: «Los» im Hochformat unterhalb des sichtbaren Bereichs');
+  test('«Los» ist bei leerer und voller Leiste ohne Scrollen erreichbar', async ({ page }) => {
     const vh = page.viewportSize()!.height;
     for (const def of WORLD1) {
       await oeffne(page, def.id);

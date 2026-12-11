@@ -13,10 +13,7 @@ test('Welt 1 komplett durchspielen mit bester Lösung', async ({ page }) => {
   for (const [i, def] of WORLD1.entries()) {
     const code = puzzleCode(def.id);
     const node = page.getByRole('button', { name: new RegExp(`^Rätsel ${code}:`) });
-    await expect(node, `Rätsel ${code} ist offen`).toBeEnabled();
-    if (i + 1 < WORLD1.length) {
-      await expect(page.getByRole('button', { name: new RegExp(`^Rätsel ${puzzleCode(WORLD1[i + 1].id)}:.*gesperrt`) })).toBeDisabled();
-    }
+    await expect(node, `Rätsel ${code} ist als Nächstes empfohlen`).toHaveAccessibleName(/als Nächstes$/);
     await node.click();
     await expect(page.locator('.codebadge')).toHaveText(`Rätsel ${code}`);
     await lege(page, def.solution);

@@ -5,7 +5,9 @@ import { Stars } from './icons';
 import { Pip } from './Pip';
 
 export function MapScreen({ levels, progress, onOpen, onPrint }: { levels: LevelDef[]; progress: Progress; onOpen(i: number): void; onPrint(): void }) {
-  const unlocked = (i: number) => i === 0 || (progress[levels[i - 1].id] ?? 0) > 0;
+  // Alle Rätsel sind offen (gedruckte Blätter können in beliebiger Reihenfolge gelöst werden);
+  // das erste ungelöste ist als nächstes empfohlen.
+  const next = levels.findIndex((l) => !(progress[l.id] ?? 0));
   const total = levels.reduce((s, l) => s + (progress[l.id] ?? 0), 0);
   return (
     <div class="map">
@@ -24,11 +26,11 @@ export function MapScreen({ levels, progress, onOpen, onPrint }: { levels: Level
         </div>
         <ol class="path">
           {levels.map((l, i) => {
-            const open = unlocked(i);
+            const isNext = i === next;
             return (
               <li key={l.id} style={{ '--o': i % 2 ? '1' : '0' }}>
-                <button class={`node ${open ? '' : 'locked'} ${progress[l.id] ? 'solved' : ''}`} disabled={!open}
-                  onClick={() => onOpen(i)} aria-label={`Rätsel ${puzzleCode(l.id)}: ${l.title}${open ? '' : ', noch gesperrt'}`}>
+                <button class={`node ${isNext ? 'next' : ''} ${progress[l.id] ? 'solved' : ''}`}
+                  onClick={() => onOpen(i)} aria-label={`Rätsel ${puzzleCode(l.id)}: ${l.title}${isNext ? ', als Nächstes' : ''}`}>
                   {puzzleCode(l.id)}
                 </button>
                 <span class="ntitle">{l.title}</span>

@@ -80,7 +80,7 @@ export function PuzzleSheet({ level }: { level: Level }) {
       </foreignObject>
 
       <svg x={b.x - pad} y={b.y - pad} width={b.w + 2 * pad} height={b.h + 2 * pad} viewBox={`-12 -12 ${level.w * 100 + 24} ${level.h * 100 + 24}`}>
-        <BoardArt level={level} pip={{ x: level.start.x, y: level.start.y, angle: level.dir * 90 }} items={new Set(level.items.map(key))} mood="idle" />
+        <BoardArt level={level} pip={{ x: level.start.x, y: level.start.y, angle: level.dir * 90 }} items={new Set(level.items.map(key))} mood="idle" hints={false} />
       </svg>
 
       <text x={L.legend.x} y={L.legend.y} font-size="4" font-weight="800" fill={INK}>Diese Karten darfst du legen:</text>

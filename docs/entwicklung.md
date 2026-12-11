@@ -46,7 +46,7 @@ Eine Etappe ist fertig, wenn:
 1. jedes Akzeptanzkriterium in `docs/etappen/Mx.md` belegt erfüllt ist (Test oder dokumentierte Prüfung);
 2. `npm run check` grün ist: Typen, Unit-Tests, End-to-End auf iPad quer und hoch (in CI zusätzlich Safari-Engine WebKit);
 3. das Review keine offenen Befunde der Stufe «blockiert» hat;
-4. neue Bildschirme und Druckstücke als Screenshot oder PDF im Pull Request liegen;
+4. neue Bildschirme und Druckstücke als Screenshot oder PDF im Pull Request liegen, jeder Bildschirm quer **und** hoch geprüft (alles Wichtige ohne Scrollen erreichbar);
 5. alle Rätsel vom Löser bestätigt sind;
 6. ab M3 der Scanner-Korpus 0 falsche Karten und ≤ 2 % unerkannte Felder liefert;
 7. Konzept, README und Etappen-Doku nachgeführt sind;

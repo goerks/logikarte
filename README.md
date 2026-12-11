@@ -14,7 +14,7 @@ Läuft als PWA: installierbar, offline nutzbar, keine Fotos verlassen das Gerät
 |---|---|---|
 | M0 | Gerüst, PWA, Tests, automatisches Deployment | fertig |
 | M1 | Spielkern, Bühne mit Pip, Welt 1 mit 5 Rätseln, Karten antippen | fertig |
-| M2 | Druckmaterial: Kartenbogen mit Markern, Rätselblätter, Rätsel-Codes, Pip als Igel | in Prüfung |
+| M2 | Druckmaterial: Kartenbogen mit Markern, Rätselblätter, Rätsel-Codes, Pip als Igel | fertig, Familien-Spieltest offen |
 | M3 | Foto und Erkennung | offen |
 | M4–M7 | Design und Klang, Schleifen, Stecksystem, Funktionen und Variablen | offen |
 

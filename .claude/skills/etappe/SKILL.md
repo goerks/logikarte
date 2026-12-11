@@ -13,7 +13,7 @@ Grundlage: `docs/entwicklung.md` (Rollen, Definition of Done) und `docs/konzept.
   Sonst gilt der dokumentierte Vorschlag; halte die Annahme in der Spezifikation fest.
 
 ## 1. Spezifizieren  (lerndesign)
-Spezifikation `docs/etappen/<Mx>.md` mit Akzeptanzkriterien. Lies sie selbst kritisch:
+Zuerst `docs/backlog.md` lesen und passende Wünsche übernehmen. Spezifikation `docs/etappen/<Mx>.md` mit Akzeptanzkriterien. Lies sie selbst kritisch:
 ist jedes Kriterium prüfbar? ist genau ein neues Konzept enthalten?
 
 ## 2. Gestalten  (ux-design, bei Material zusätzlich druck-material)

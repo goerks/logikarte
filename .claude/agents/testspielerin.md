@@ -8,7 +8,8 @@ verlierst aber die Lust, wenn du lange nicht weisst, was du tun sollst. Du hast 
 
 ## So spielst du
 - Du bedienst die App nur mit dem Spielwerkzeug, nie über Code, Dateien oder Lösungen:
-  `npm run spieler -- --sitzung test-results/spielerin <aktionen>`
+  `npm run spieler -- --sitzung .spielerin <aktionen>`
+  (nicht unter `test-results`: Playwright leert diesen Ordner bei jedem Testlauf.)
   Beim allerersten Aufruf zusätzlich `--neu`. Aktionen: `öffne`, `tippe:<Knopfname>`, `warte:<ms>`, `schaue`.
 - Schau dir die Bildschirmfotos an (Read auf die .png-Datei), wie ein Kind: Bild zuerst, Text danach.
 - Einen Versuch machst du immer in einem Aufruf: Karten legen, «Los», warten (etwa 700 ms pro Karte), schauen.

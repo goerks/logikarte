@@ -1,0 +1,17 @@
+# Backlog
+
+Wünsche und Ideen, die noch keiner Etappe fest zugeteilt sind. Beim Spezifizieren einer Etappe hier nachschauen.
+
+| # | Wunsch | Etappe | Herkunft |
+|---|---|---|---|
+| B1 | Direkt auf A4 drucken und scannen: Rätselblatt und Kartenbogen ohne Umweg, Scan des ganzen Blatts | M3 | Wunsch der Person, M2 |
+| B2 | Kartenvorrat pro Rätsel: welche Kartenarten erlaubt sind und wie viele höchstens von jeder (z. B. 4× vor, 1× links). Gilt für App, Druck (Legende) und Löser | M3/M4 | Wunsch der Person, M2 |
+| B3 | Kindgerechtes Debugging: Schritt für Schritt abspielen, aktuelle Karte leuchtet, Pip «denkt laut», Stelle des Fehlers zeigen | M5 | Wunsch der Person, M2 |
+| B4 | Belohnungen mit Sternen: Schwellen statt Ausgeben (ab 10 Sternen Mütze für Pip usw.), andere Bühnen, druckbares Diplom/Stickerbogen am Ende einer Welt. Kein Geld, kein Zeitdruck, keine Tagesbelohnungen | M4 | Frage der Person, M2 |
+| B5 | Entscheid offen: alle Rätsel offen (heute) oder nacheinander freischalten (F2 aus der Prüfung M2) | M4 | Prüfung M2 |
+| B6 | Leerraum auf der Weltkarte im Hochformat (F6) | M4 | Prüfung M2 |
+
+## So kommen die Sterne heute zusammen
+
+- 3 Sterne bei höchstens so vielen Karten wie die kürzeste Lösung, sonst 2.
+- Gespeichert wird das beste Ergebnis pro Rätsel, nur auf dem Gerät.

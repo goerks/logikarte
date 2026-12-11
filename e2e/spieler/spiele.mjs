@@ -21,7 +21,7 @@ import { join } from 'node:path';
 const args = process.argv.slice(2);
 const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args.splice(i, 2)[1] : undefined; };
 const flag = (n) => { const i = args.indexOf(n); if (i >= 0) { args.splice(i, 1); return true; } return false; };
-const dir = opt('--sitzung') ?? 'test-results/spielerin';
+const dir = opt('--sitzung') ?? '.spielerin';
 const neu = flag('--neu');
 const hoch = flag('--hoch');
 const url = process.env.LOGIKARTE_URL ?? 'http://localhost:4173/logikarte/';
