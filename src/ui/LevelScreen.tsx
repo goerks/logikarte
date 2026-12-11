@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { cardsToProgram } from '../core/cards';
+import { puzzleCode } from '../core/codes';
 import { simulate, type Ev } from '../core/interpreter';
 import { inside, type Level } from '../core/level';
 import { DX, DY, key, type CardKind } from '../core/types';
@@ -100,6 +101,7 @@ export function LevelScreen({ level, index, total, best, onBack, onNext, onWin }
     <div class="level">
       <header class="bar">
         <button class="round ghost" onClick={onBack} aria-label="Zur Karte"><IconBack /></button>
+        <span class="codebadge" aria-label={`Rätsel ${puzzleCode(def.id)}`}>{puzzleCode(def.id)}</span>
         <div class="title">
           <small>Rätsel {index + 1} von {total}</small>
           <h1>{def.title}</h1>
@@ -164,9 +166,9 @@ export function LevelScreen({ level, index, total, best, onBack, onNext, onWin }
               : `Mit ${cards.length} Karten. Es geht auch mit ${def.best}. Probierst du es?`}</p>
             <div class="row">
               <button class="go alt" onClick={reset}><IconRetry /> Nochmal</button>
-              {onNext ? <button class="go" onClick={onNext}>Weiter <IconPlay /></button>
-                : <button class="go" onClick={onBack}>Zur Karte</button>}
+              {onNext && <button class="go" onClick={onNext}>Weiter <IconPlay /></button>}
             </div>
+            <button class="maplink" onClick={onBack}>Zur Karte</button>
           </div>
         </div>
       )}

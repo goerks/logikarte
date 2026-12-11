@@ -2,7 +2,7 @@ import type { CardKind } from '../core/types';
 
 export const CARD_LABEL: Record<CardKind, string> = { move: 'vor', turnL: 'links', turnR: 'rechts', pick: 'Apfel' };
 
-const ICON: Record<CardKind, preact.JSX.Element> = {
+export const ICON: Record<CardKind, preact.JSX.Element> = {
   move: <path d="M24 40V9M11 22 24 9l13 13" />,
   turnL: <path d="M34 41V27a11 11 0 0 0-11-11H11m8-9-9 9 9 9" />,
   turnR: <path d="M14 41V27a11 11 0 0 1 11-11h12m-8-9 9 9-9 9" />,
