@@ -1,0 +1,29 @@
+import type { CardKind } from '../core/types';
+
+/**
+ * Schnittstelle Scanner ↔ App. Der Scanner kennt keine Spielregeln: Er liefert,
+ * was auf welchem Feld liegt; der Kern macht daraus das Programm.
+ */
+
+/** Graustufen- oder RGBA-Bild wie ImageData. */
+export interface ScanImage { width: number; height: number; data: Uint8ClampedArray }
+
+/** Feldinhalt: erkannte Karte, «?» (unsicher, z.B. zwei Karten im Feld) oder leer (null). */
+export type SlotRead = { card: CardKind; confidence: number } | { card: '?'; confidence: number } | null;
+
+export type ScanWarning =
+  | { kind: 'missingCorner'; corners: number[] } // 0 oben links, 1 oben rechts, 2 unten rechts, 3 unten links
+  | { kind: 'noSheet' }                          // kein Eckmarker und kein Rätselmarker
+  | { kind: 'noLevel' }                          // Ecken ja, Rätselmarker nicht lesbar
+  | { kind: 'unknownLevel'; id: string }          // Rätselmarker gelesen, Rätsel gibt es nicht
+  | { kind: 'outsideSlot'; count: number };       // Karten ausserhalb der Felder
+
+export interface ScanResult {
+  levelId: string | null;
+  /** Länge = maxCards des Rätsels; leer, wenn kein Rätsel erkannt wurde. */
+  slots: SlotRead[];
+  warnings: ScanWarning[];
+  /** Erkannte Ecken (Bildkoordinaten) für die Anzeige im Sucher; Index = Ecknummer. */
+  corners: ([number, number] | null)[];
+  ms: number;
+}
