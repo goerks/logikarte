@@ -12,7 +12,7 @@ export interface ScanImage { width: number; height: number; data: Uint8ClampedAr
 export type SlotRead = { card: CardKind; confidence: number } | { card: '?'; confidence: number } | null;
 
 export type ScanWarning =
-  | { kind: 'missingCorner'; corners: number[] } // 0 oben links, 1 oben rechts, 2 unten rechts, 3 unten links
+  | { kind: 'missingCorner'; corners: number[] } // 0 oben links, 1 oben rechts, 2 unten rechts, 3 unten links; [] = Ecken unstimmig
   | { kind: 'noSheet' }                          // kein Eckmarker und kein Rätselmarker
   | { kind: 'noLevel' }                          // Ecken ja, Rätselmarker nicht lesbar
   | { kind: 'unknownLevel'; id: string }          // Rätselmarker gelesen, Rätsel gibt es nicht
@@ -20,7 +20,11 @@ export type ScanWarning =
 
 export interface ScanResult {
   levelId: string | null;
-  /** Länge = maxCards des Rätsels; leer, wenn kein Rätsel erkannt wurde. */
+  /**
+   * Länge = maxCards des Rätsels; leer, wenn kein Rätsel erkannt wurde oder das Blatt nicht entzerrt
+   * werden konnte (mehr als eine Ecke fehlt). Fehlt genau eine Ecke, liest der Scanner die Felder über
+   * die drei Ecken und den Rätselmarker trotzdem und meldet zusätzlich `missingCorner`.
+   */
   slots: SlotRead[];
   warnings: ScanWarning[];
   /** Erkannte Ecken (Bildkoordinaten) für die Anzeige im Sucher; Index = Ecknummer. */

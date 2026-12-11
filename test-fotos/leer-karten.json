@@ -1,0 +1,17 @@
+{
+ "levelId": null,
+ "slots": [],
+ "szene": {
+  "drehung": 148,
+  "neigung": 29,
+  "kamera": 884,
+  "druck": 1,
+  "unschaerfe": 0.43,
+  "rauschen": 0.025,
+  "jpeg": 78,
+  "pxProMm": 3.58,
+  "schief": [],
+  "verkehrt": [],
+  "daneben": 5
+ }
+}

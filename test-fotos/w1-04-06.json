@@ -1,0 +1,27 @@
+{
+ "levelId": "w1-04",
+ "slots": [
+  "move",
+  "turnR",
+  null,
+  "turnL",
+  "pick",
+  null,
+  "pick",
+  null,
+  null
+ ],
+ "szene": {
+  "drehung": 48,
+  "neigung": 18,
+  "kamera": 756,
+  "druck": 0.98,
+  "unschaerfe": 0.27,
+  "rauschen": 0.037,
+  "jpeg": 60,
+  "pxProMm": 3.08,
+  "schief": [],
+  "verkehrt": [],
+  "daneben": 0
+ }
+}

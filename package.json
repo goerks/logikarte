@@ -10,12 +10,14 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "check": "tsc --noEmit && vitest run && playwright test",
-    "spieler": "node e2e/spieler/spiele.mjs"
+    "spieler": "node e2e/spieler/spiele.mjs",
+    "korpus": "vitest run src/scan/korpus.test.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
     "@preact/preset-vite": "^2.10.6",
     "@types/node": "^26.6.12",
+    "jpeg-js": "^0.4.4",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0",

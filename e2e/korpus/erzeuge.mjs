@@ -1,0 +1,423 @@
+// Synthetischer Testkorpus für den Scanner (M3, K5).
+//
+// Baut die App in einen eigenen Ordner, startet eine Vorschau, nimmt aus der Druckansicht (#drucken)
+// die echten Rätselblätter und Karten (SVG) und legt daraus «Fotos»: Karten von Kinderhand in den
+// Feldern, Blatt auf einem Tisch, Kamera schräg und gedreht, ungleiches Licht, Rauschen, Unschärfe, JPEG.
+//
+// Ablauf pro Bild: 1. Tisch, Blatt und Karten flach und scharf rendern (6 px/mm, Screenshot PNG).
+// 2. Im Browser-Canvas mit einer Lochkamera perspektivisch abbilden (eigene Homographie, 2×2-Überabtastung),
+// dann Unschärfe, Licht, Schatten, Rauschen, JPEG. (CSS-3D würde nahe Bildteile unscharf hochskalieren.)
+// Neben jedes Bild kommt <name>.json mit der erwarteten Lösung.
+//
+//   node e2e/korpus/erzeuge.mjs [--port 4174] [--no-build]
+//
+// Fester Zufalls-Seed: Ein zweiter Lauf erzeugt dieselben Szenen.
+import { spawn, execSync } from 'node:child_process';
+import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const OUT = join(ROOT, 'test-fotos');
+const DIST = join(ROOT, 'node_modules/.korpus-dist'); // eigener Build-Ordner, stört dist/ der anderen nicht
+const arg = (name, def) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : def; };
+const PORT = Number(arg('--port', '4174'));
+const W = 1600, H = 1200;
+const SEED = 20261211;
+
+// --- Zufall mit festem Seed (mulberry32) ---
+function rng(seed) {
+  let a = seed >>> 0;
+  const next = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return {
+    next,
+    range: (lo, hi) => lo + (hi - lo) * next(),
+    int: (lo, hi) => lo + Math.floor(next() * (hi - lo + 1)),
+    pick: (arr) => arr[Math.floor(next() * arr.length)],
+    chance: (p) => next() < p
+  };
+}
+
+// --- Masse wie src/print/layout.ts (bewusst hier wiederholt: der Generator läuft ohne TS) ---
+const PAGE = { w: 297, h: 210 };
+const SLOT = { w: 29, h: 37, cols: 5 };
+const CARD = { w: 28, h: 36 };
+const slotRect = (i) => ({ x: PAGE.w - 12 - SLOT.cols * SLOT.w + (i % SLOT.cols) * SLOT.w, y: 46 + Math.floor(i / SLOT.cols) * SLOT.h });
+const KINDS = ['move', 'turnL', 'turnR', 'pick'];
+
+async function waitForServer(url, ms = 60_000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    try { const r = await fetch(url); if (r.ok) return; } catch { /* noch nicht bereit */ }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  throw new Error(`Vorschau unter ${url} antwortet nicht`);
+}
+
+/** Szene für ein Bild. Alle Zufallswerte werden hier gezogen, damit der Lauf reproduzierbar ist. */
+function makeScene(r, level, kind) {
+  const n = level.maxCards;
+  const scene = {
+    kind, // 'sheet' | 'negative-empty' | 'negative-cardsheet' | 'negative-cards'
+    levelId: level?.id ?? null,
+    rotZ: r.range(0, 360),
+    tilt: r.range(0, 30),
+    tiltDir: r.range(0, 360),
+    camDist: r.range(450, 1000), // Abstand Kamera–Blatt in mm (kleiner = stärkere Perspektive)
+    shiftX: r.range(-1, 1), shiftY: r.range(-1, 1),
+    fill: r.range(0.8, 0.97), // Anteil des Bildes, den das Blatt einnimmt
+    printScale: r.chance(0.5) ? 1 : r.range(0.9, 1),
+    blur: r.chance(0.3) ? 0 : r.range(0.2, 1.1),
+    noise: r.range(0.02, 0.07),
+    quality: r.int(60, 85),
+    table: r.int(0, 4),
+    tableHue: r.range(0, 360),
+    light: { x: r.range(0, 100), y: r.range(0, 100), dark: r.range(0.15, 0.55), warm: r.chance(0.4) },
+    shadow: r.chance(0.5) ? { x: r.range(0, 100), y: r.range(0, 100), w: r.range(20, 60), h: r.range(10, 30), a: r.range(0.15, 0.4), rot: r.range(0, 180) } : null,
+    // Gegenstände auf dem Tisch (mm, relativ zur linken oberen Blattecke), liegen unter dem Blatt
+    clutter: Array.from({ length: r.int(0, 4) }, () => ({ x: r.range(-60, 330), y: r.range(-60, 240), w: r.range(20, 90), h: r.range(6, 60), rot: r.range(0, 180), hue: r.range(0, 360), l: r.range(30, 90) })),
+    cards: [],
+    loose: [], // Karten neben dem Blatt
+    coverCorner: null
+  };
+  if (kind === 'sheet') {
+    const cardScale = r.chance(0.8) ? scene.printScale : r.range(0.9, 1);
+    scene.cardScale = cardScale;
+    const allowed = level.cards;
+    const count = r.int(Math.max(1, Math.floor(n * 0.4)), n);
+    const slots = new Array(n).fill(null);
+    // Meist von vorne gefüllt, mal mit Lücken dazwischen
+    const gaps = r.chance(0.5);
+    let placed = 0;
+    for (let i = 0; i < n && placed < count; i++) {
+      if (gaps && r.chance(0.25)) continue;
+      slots[i] = r.chance(0.85) ? r.pick(allowed) : r.pick(KINDS);
+      placed++;
+    }
+    for (let i = 0; i < n; i++) {
+      if (!slots[i]) continue;
+      const crooked = r.chance(0.12);
+      let dx = r.range(-2.5, 2.5), dy = r.range(-2.5, 2.5), rot = r.range(-8, 8);
+      if (crooked) {
+        // Schief am Feldrand: Richtung, in der das Nachbarfeld frei ist (oder der Rand der Leiste)
+        const col = i % SLOT.cols, free = (j) => j < 0 || j >= n || !slots[j];
+        const dirs = [];
+        if (col === SLOT.cols - 1 || free(i + 1)) dirs.push([1, 0]);
+        if (col === 0 || free(i - 1)) dirs.push([-1, 0]);
+        dirs.push([0, 1]);
+        const [ux, uy] = r.pick(dirs);
+        const d = r.range(3, 5.5);
+        dx = ux * d + r.range(-1, 1); dy = uy * d + r.range(-1, 1);
+        rot = (r.chance(0.5) ? 1 : -1) * r.range(8, 16);
+      }
+      if (r.chance(0.08)) rot += 180; // Karte verkehrt herum gelegt
+      scene.cards.push({ slot: i, kind: slots[i], dx, dy, rot, crooked });
+    }
+    scene.slots = slots;
+    if (r.chance(0.15)) scene.loose.push({ kind: r.pick(KINDS), x: r.pick([-40, PAGE.w + 10]), y: r.range(20, 150), rot: r.range(0, 360) });
+  }
+  return scene;
+}
+
+function sceneHtml(scene, assets) {
+  const s = scene;
+  const sheet = s.kind === 'sheet' ? assets.sheets[s.levelId] : s.kind === 'negative-cardsheet' ? assets.cardSheet : null;
+  const cardSvg = (c, x, y, scale) => {
+    const a = assets.cards[c.kind];
+    // Karte um ihren Mittelpunkt drehen; (x, y) = gewünschte linke obere Ecke ohne Drehung
+    const cx = x + (CARD.w * scale) / 2, cy = y + (CARD.h * scale) / 2;
+    // Schatten als versetztes, halbtransparentes Rechteck (SVG-Filter würden unter 3D-Transformation grob gerastert)
+    return `<g transform="translate(${cx} ${cy}) rotate(${c.rot}) scale(${scale}) translate(${-CARD.w / 2 - a.x} ${-CARD.h / 2 - a.y})">`
+      + `<rect x="${a.x + 0.9}" y="${a.y + 1.1}" width="${CARD.w - 1.2}" height="${CARD.h - 1.2}" rx="2.4" fill="rgba(0,0,0,.22)"/>${a.html}</g>`;
+  };
+  let inner = '';
+  if (sheet) {
+    const sc = s.kind === 'sheet' ? s.printScale : 1;
+    inner += `<g transform="translate(${PAGE.w / 2} ${PAGE.h / 2}) scale(${sc}) translate(${-PAGE.w / 2} ${-PAGE.h / 2})">${sheet}</g>`;
+  }
+  const cards = [...s.cards].sort((a, b) => Number(a.crooked) - Number(b.crooked));
+  for (const c of cards) {
+    const r0 = slotRect(c.slot), sc = s.printScale, ks = s.cardScale;
+    // Feldmitte im gedruckten (skalierten) Blatt
+    const mx = PAGE.w / 2 + (r0.x + SLOT.w / 2 - PAGE.w / 2) * sc, my = PAGE.h / 2 + (r0.y + SLOT.h / 2 - PAGE.h / 2) * sc;
+    inner += cardSvg(c, mx - (CARD.w * ks) / 2 + c.dx, my - (CARD.h * ks) / 2 + c.dy, ks);
+  }
+  for (const c of s.loose) inner += cardSvg(c, c.x, c.y, 1);
+  const paper = sheet ? `<rect width="${PAGE.w}" height="${PAGE.h}" fill="#fff"/>` : '';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE.w} ${PAGE.h}" width="${PAGE.w}" height="${PAGE.h}" style="overflow:visible;position:absolute;left:0;top:0">
+    ${paper}${inner}</svg>`;
+  return svg;
+}
+
+const TABLES = [
+  (h) => `repeating-linear-gradient(${h % 30}deg, hsl(${25 + (h % 20)} 45% 42%) 0 28px, hsl(${28 + (h % 20)} 48% 36%) 28px 44px, hsl(${22 + (h % 20)} 40% 46%) 44px 80px)`, // Holz
+  (h) => `hsl(${h} 25% 70%)`, // heller Tisch
+  (h) => `repeating-conic-gradient(hsl(${h} 40% 55%) 0 25%, hsl(${h} 40% 80%) 0 50%) 0 0 / 120px 120px`, // Tischtuch kariert
+  (h) => `radial-gradient(circle at 30% 30%, hsl(${h} 10% 35%), hsl(${h} 10% 20%))`, // dunkler Tisch
+  (h) => `repeating-linear-gradient(90deg, hsl(${h} 30% 88%) 0 60px, hsl(${h} 35% 78%) 60px 120px)` // gestreift
+];
+
+const PX = 6;       // Pixel pro mm der flachen Szene
+const MARGIN = 190; // mm Tisch rund um das Blatt in der flachen Szene (so gross, dass das Foto selten darüber hinausreicht)
+const FW = Math.round((PAGE.w + 2 * MARGIN) * PX), FH = Math.round((PAGE.h + 2 * MARGIN) * PX);
+
+/** Flache Szene in der Seite aufbauen (läuft im Browser). */
+function buildFlat({ svg, s, table, FW, FH, PX, MARGIN }) {
+  document.getElementById('app')?.remove();
+  document.querySelector('#korpus')?.remove();
+  const root = document.createElement('div');
+  root.id = 'korpus';
+  root.style.cssText = `position:fixed;left:0;top:0;width:${FW}px;height:${FH}px;overflow:hidden;background:${table};z-index:99999`;
+  for (const c of s.clutter) {
+    const el = document.createElement('div');
+    el.style.cssText = `position:absolute;left:${(c.x + MARGIN) * PX}px;top:${(c.y + MARGIN) * PX}px;width:${c.w * PX}px;height:${c.h * PX}px;background:hsl(${c.hue} 50% ${c.l}%);border-radius:${c.h * PX * 0.4}px;transform:rotate(${c.rot}deg);box-shadow:8px 12px 20px rgba(0,0,0,.35)`;
+    root.appendChild(el);
+  }
+  const sheet = document.createElement('div');
+  sheet.style.cssText = `position:absolute;left:${MARGIN * PX}px;top:${MARGIN * PX}px;width:${297 * PX}px;height:${210 * PX}px`;
+  sheet.innerHTML = svg;
+  const svgEl = sheet.querySelector('svg');
+  svgEl.setAttribute('width', String(297 * PX));
+  svgEl.setAttribute('height', String(210 * PX));
+  root.appendChild(sheet);
+  document.body.appendChild(root);
+}
+
+/** Flaches Bild → «Foto» (läuft im Browser): Perspektive, Unschärfe, Licht, Rauschen, JPEG. */
+async function photoInPage({ png, FW, FH, PX, MARGIN, Hinv, W, H, s, cover, noiseSeed, maxBytes }) {
+  const img = new Image();
+  img.src = 'data:image/png;base64,' + png;
+  await img.decode();
+  const fc = new OffscreenCanvas(FW, FH), fctx = fc.getContext('2d');
+  fctx.drawImage(img, 0, 0);
+  const src = fctx.getImageData(0, 0, FW, FH).data;
+  const out = new ImageData(W, H), od = out.data;
+  const [a, b, c, d, e, f, g, h, i] = Hinv;
+  const mirror = (v, n) => { const p = 2 * (n - 1); v = ((v % p) + p) % p; return v > n - 1 ? p - v : v; };
+  const acc = [0, 0, 0];
+  const samp = (fx, fy) => {
+    fx = mirror(fx, FW); fy = mirror(fy, FH);
+    const x0 = Math.min(FW - 2, fx | 0), y0 = Math.min(FH - 2, fy | 0), tx = fx - x0, ty = fy - y0;
+    const p = (y0 * FW + x0) * 4, q = p + FW * 4;
+    for (let k = 0; k < 3; k++) acc[k] += (src[p + k] * (1 - tx) + src[p + 4 + k] * tx) * (1 - ty) + (src[q + k] * (1 - tx) + src[q + 4 + k] * tx) * ty;
+  };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    acc[0] = acc[1] = acc[2] = 0;
+    for (const oy of [0.25, 0.75]) for (const ox of [0.25, 0.75]) {
+      const X = x + ox, Y = y + oy, z = g * X + h * Y + i;
+      samp(((a * X + b * Y + c) / z + MARGIN) * PX, ((d * X + e * Y + f) / z + MARGIN) * PX);
+    }
+    const o = (y * W + x) * 4;
+    od[o] = acc[0] / 4; od[o + 1] = acc[1] / 4; od[o + 2] = acc[2] / 4; od[o + 3] = 255;
+  }
+  const A = new OffscreenCanvas(W, H), actx = A.getContext('2d');
+  actx.putImageData(out, 0, 0);
+  if (cover) {
+    // Etui oder Hand über einer Ecke
+    actx.save();
+    actx.shadowColor = 'rgba(0,0,0,.4)'; actx.shadowBlur = 20; actx.shadowOffsetX = 8; actx.shadowOffsetY = 10;
+    actx.fillStyle = `hsl(${cover.hue} 45% 55%)`;
+    actx.beginPath(); actx.ellipse(cover.x, cover.y, cover.r, cover.r * 0.8, cover.rot, 0, 2 * Math.PI); actx.fill();
+    actx.restore();
+  }
+  const B = new OffscreenCanvas(W, H), ctx = B.getContext('2d');
+  if (s.blur) ctx.filter = `blur(${s.blur}px)`;
+  ctx.drawImage(A, 0, 0);
+  ctx.filter = 'none';
+  // Licht: Verlauf (multiplizieren), warmes Kunstlicht, weicher Schatten
+  ctx.globalCompositeOperation = 'multiply';
+  const lx = (s.light.x / 100) * W, ly = (s.light.y / 100) * H;
+  const grad = ctx.createRadialGradient(lx, ly, 0, lx, ly, Math.hypot(W, H) * 1.1);
+  grad.addColorStop(0, '#fff'); grad.addColorStop(1, `rgb(${255 * (1 - s.light.dark)},${255 * (1 - s.light.dark)},${255 * (1 - s.light.dark)})`);
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+  if (s.light.warm) { ctx.fillStyle = '#ffe2b8'; ctx.fillRect(0, 0, W, H); }
+  ctx.globalCompositeOperation = 'source-over';
+  if (s.shadow) {
+    const o = s.shadow;
+    ctx.save();
+    ctx.filter = 'blur(30px)';
+    ctx.fillStyle = `rgba(0,0,0,${o.a})`;
+    ctx.beginPath(); ctx.ellipse((o.x / 100) * W, (o.y / 100) * H, (o.w / 200) * W, (o.h / 200) * H, (o.rot * Math.PI) / 180, 0, 2 * Math.PI); ctx.fill();
+    ctx.restore();
+  }
+  const base = ctx.getImageData(0, 0, W, H);
+  // Sensorrauschen (deterministisch, Helligkeit plus etwas Farbe)
+  let st = noiseSeed >>> 0;
+  const rnd = () => { st = (st + 0x6d2b79f5) >>> 0; let t = Math.imul(st ^ (st >>> 15), st | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const noise = new Float32Array(W * H * 2);
+  for (let k = 0; k < noise.length; k++) noise[k] = rnd() + rnd() - 1;
+  let quality = s.quality, amp = s.noise * 255, url = '';
+  for (;;) {
+    const im = new ImageData(new Uint8ClampedArray(base.data), W, H), dd = im.data;
+    for (let k = 0, p = 0; k < W * H; k++, p += 4) {
+      const n = noise[2 * k] * amp, nc = noise[2 * k + 1] * amp * 0.3;
+      dd[p] += n + nc; dd[p + 1] += n; dd[p + 2] += n - nc;
+    }
+    ctx.putImageData(im, 0, 0);
+    const blob = await B.convertToBlob({ type: 'image/jpeg', quality: quality / 100 });
+    if (blob.size <= maxBytes || (quality <= 60 && amp < 4)) {
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      let bin = '';
+      for (let k = 0; k < buf.length; k += 0x8000) bin += String.fromCharCode(...buf.subarray(k, k + 0x8000));
+      url = btoa(bin);
+      break;
+    }
+    if (quality > 60) quality = Math.max(60, quality - 5); else amp *= 0.7;
+  }
+  return { jpeg: url, quality, noise: amp / 255 };
+}
+
+// --- Kleine Lineare Algebra für die Kamera (wie src/scan/geometry.ts) ---
+function solve(A, b) {
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let r = c + 1; r < n; r++) { const k = M[r][c] / M[c][c]; for (let j = c; j <= n; j++) M[r][j] -= k * M[c][j]; }
+  }
+  const x = new Array(n).fill(0);
+  for (let r = n - 1; r >= 0; r--) { let v = M[r][n]; for (let j = r + 1; j < n; j++) v -= M[r][j] * x[j]; x[r] = v / M[r][r]; }
+  return x;
+}
+function homography(src, dst) {
+  const A = [], b = [];
+  for (let k = 0; k < 4; k++) {
+    const [x, y] = src[k], [u, v] = dst[k];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
+    A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
+  }
+  return [...solve(A, b), 1];
+}
+const applyH = (H, [x, y]) => { const z = H[6] * x + H[7] * y + H[8]; return [(H[0] * x + H[1] * y + H[2]) / z, (H[3] * x + H[4] * y + H[5]) / z]; };
+
+/** Lochkamera: Blatt (mm) → Bild (px). Liefert Homographie und Pixel pro mm in der Blattmitte. */
+function camera(s) {
+  const rad = Math.PI / 180, cz = Math.cos(s.rotZ * rad), sz = Math.sin(s.rotZ * rad);
+  const tx = s.tilt * Math.cos(s.tiltDir * rad) * rad, ty = s.tilt * Math.sin(s.tiltDir * rad) * rad;
+  const proj = ([x, y]) => {
+    let X = x - PAGE.w / 2, Y = y - PAGE.h / 2, Z = 0;
+    [X, Y] = [X * cz - Y * sz, X * sz + Y * cz];
+    [Y, Z] = [Y * Math.cos(tx) - Z * Math.sin(tx), Y * Math.sin(tx) + Z * Math.cos(tx)];
+    [X, Z] = [X * Math.cos(ty) + Z * Math.sin(ty), -X * Math.sin(ty) + Z * Math.cos(ty)];
+    return [X / (s.camDist + Z), Y / (s.camDist + Z)];
+  };
+  const pageCorners = [[0, 0], [PAGE.w, 0], [PAGE.w, PAGE.h], [0, PAGE.h]];
+  const p = pageCorners.map(proj);
+  const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
+  const bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
+  const k = Math.min((W * s.fill) / bw, (H * s.fill) / bh);
+  const ox = (W - bw * k) / 2 + ((W - bw * k) / 2) * s.shiftX * 0.8 - Math.min(...xs) * k;
+  const oy = (H - bh * k) / 2 + ((H - bh * k) / 2) * s.shiftY * 0.8 - Math.min(...ys) * k;
+  const dst = p.map(([x, y]) => [x * k + ox, y * k + oy]);
+  const Hm = homography(pageCorners, dst);
+  const c0 = applyH(Hm, [PAGE.w / 2, PAGE.h / 2]), c1 = applyH(Hm, [PAGE.w / 2 + 1, PAGE.h / 2]);
+  return { H: Hm, Hinv: homography(dst, pageCorners), pxPerMm: Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) };
+}
+
+async function main() {
+  if (!process.argv.includes('--no-build')) {
+    console.log('Baue App …');
+    execSync(`npx vite build --outDir ${DIST} --emptyOutDir --logLevel warn`, { cwd: ROOT, stdio: 'inherit' });
+  }
+  const server = spawn('npx', ['vite', 'preview', '--outDir', DIST, '--port', String(PORT), '--strictPort', '--bypass-lock'], { cwd: ROOT, stdio: 'ignore', detached: true });
+  const base = `http://localhost:${PORT}/logikarte/`;
+  try {
+    await waitForServer(base);
+    const browser = await chromium.launch();
+    const page = await browser.newPage({ viewport: { width: FW, height: FH }, deviceScaleFactor: 1 });
+    await page.addInitScript(() => { window.print = () => {}; });
+    await page.goto(`${base}#drucken`);
+    await page.locator('[data-doc="karten"] svg.sheet').waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const assets = await page.evaluate(() => {
+      const strip = (svg) => {
+        const c = svg.cloneNode(true);
+        c.querySelector(':scope > rect')?.remove(); // weisser Seitenhintergrund kommt separat
+        return c.innerHTML;
+      };
+      const sheets = {};
+      for (const li of document.querySelectorAll('.docs > li[data-doc]')) {
+        const id = li.getAttribute('data-doc');
+        if (id !== 'karten') sheets[id] = strip(li.querySelector('svg.sheet'));
+      }
+      const cards = {};
+      for (const g of document.querySelectorAll('[data-doc="karten"] .pcard')) {
+        const k = g.getAttribute('data-card');
+        if (cards[k]) continue;
+        const r = g.querySelector('rect');
+        cards[k] = { html: g.outerHTML, x: Number(r.getAttribute('x')) - 0.6, y: Number(r.getAttribute('y')) - 0.6 };
+      }
+      return { sheets, cards, cardSheet: strip(document.querySelector('[data-doc="karten"] svg.sheet')) };
+    });
+    // Rätsel (erlaubte Karten, Felder) direkt aus dem Inhalt; Node 22 liest .ts ohne Typen
+    const { WORLD1: levelDefs } = await import('../../src/content/world1.ts');
+    rmSync(OUT, { recursive: true, force: true });
+    mkdirSync(OUT, { recursive: true });
+
+    const r = rng(SEED);
+    const jobs = [];
+    const PER_LEVEL = 9;
+    for (const def of levelDefs) {
+      if (!assets.sheets[def.id]) throw new Error(`Blatt ${def.id} fehlt in der Druckansicht`);
+      for (let k = 0; k < PER_LEVEL; k++) jobs.push({ name: `${def.id}-${String(k + 1).padStart(2, '0')}`, def, kind: 'sheet' });
+    }
+    // Zwei Bilder mit verdeckter Ecke (Rückfall mit 3 Ecken + Rätselmarker)
+    jobs.push({ name: `${levelDefs[1].id}-ecke`, def: levelDefs[1], kind: 'sheet', cover: true });
+    jobs.push({ name: `${levelDefs[4].id}-ecke`, def: levelDefs[4], kind: 'sheet', cover: true });
+    jobs.push({ name: 'leer-tisch', def: null, kind: 'negative-empty' });
+    jobs.push({ name: 'leer-kartenbogen', def: null, kind: 'negative-cardsheet' });
+    jobs.push({ name: 'leer-karten', def: null, kind: 'negative-cards' });
+
+    for (const job of jobs) {
+      const s = makeScene(r, job.def ?? { maxCards: 0, cards: KINDS }, job.kind);
+      if (job.kind === 'negative-cards') {
+        for (let i = 0; i < 5; i++) s.loose.push({ kind: r.pick(KINDS), x: r.range(0, 260), y: r.range(0, 170), rot: r.range(0, 360) });
+      }
+      if (job.cover) { s.tilt = Math.min(s.tilt, 15); s.coverCorner = r.int(0, 3); }
+      const noiseSeed = r.int(1, 2 ** 31);
+      const coverHue = r.range(0, 360), coverRot = r.range(0, Math.PI);
+      await page.evaluate(buildFlat, { svg: sceneHtml(s, assets), s, table: TABLES[s.table](s.tableHue), FW, FH, PX, MARGIN });
+      await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+      const png = (await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: FW, height: FH } })).toString('base64');
+      const cam = camera(s);
+      let cover = null;
+      if (s.coverCorner != null) {
+        // Mittelpunkt des Eckmarkers im gedruckten (evtl. verkleinerten) Blatt
+        const cc = [[17, 17], [280, 17], [280, 193], [17, 193]][s.coverCorner];
+        const m = [PAGE.w / 2 + (cc[0] - PAGE.w / 2) * s.printScale, PAGE.h / 2 + (cc[1] - PAGE.h / 2) * s.printScale];
+        const [x, y] = applyH(cam.H, m);
+        cover = { x, y, r: 15 * cam.pxPerMm, hue: coverHue, rot: coverRot };
+      }
+      const shot = await page.evaluate(photoInPage, { png, FW, FH, PX, MARGIN, Hinv: cam.Hinv, W, H, s, cover, noiseSeed, maxBytes: 245 * 1024 });
+      const file = join(OUT, `${job.name}.jpg`);
+      writeFileSync(file, Buffer.from(shot.jpeg, 'base64'));
+      const truth = job.kind === 'sheet'
+        ? { levelId: job.def.id, slots: s.slots, ...(s.coverCorner != null ? { missingCorner: [s.coverCorner] } : {}) }
+        : { levelId: null, slots: [] };
+      truth.szene = {
+        drehung: Math.round(s.rotZ), neigung: Math.round(s.tilt), kamera: Math.round(s.camDist), druck: Math.round(s.printScale * 100) / 100,
+        unschaerfe: Math.round(s.blur * 100) / 100, rauschen: Math.round(shot.noise * 1000) / 1000, jpeg: shot.quality, pxProMm: Math.round(cam.pxPerMm * 100) / 100,
+        schief: s.cards.filter((c) => c.crooked).map((c) => c.slot), verkehrt: s.cards.filter((c) => Math.abs(c.rot) > 90).map((c) => c.slot),
+        daneben: s.loose.length
+      };
+      writeFileSync(join(OUT, `${job.name}.json`), JSON.stringify(truth, null, 1) + '\n');
+      console.log(`${job.name}.jpg  ${Math.round(statSync(file).size / 1024)} KB  ${JSON.stringify(truth.szene)}`);
+    }
+    await browser.close();
+    const big = readdirSync(OUT).filter((f) => f.endsWith('.jpg') && statSync(join(OUT, f)).size > 250 * 1024);
+    if (big.length) console.warn(`Achtung, grösser als 250 KB: ${big.join(', ')}`);
+    console.log(`${jobs.length} Bilder in ${OUT}`);
+  } finally {
+    try { process.kill(-server.pid); } catch { server.kill(); }
+  }
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });
