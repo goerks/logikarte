@@ -41,6 +41,7 @@ Endlosschleifen werden nach 500 Schritten gestoppt.
 | M1 | Spielkern zum Antippen, 5 Rätsel |
 | M2 | Druckmaterial Stufe 1, Druckansicht in der App |
 | M3 | Live-Sucher, Marker, Entzerrung, Bestätigung, Testsammlung mit echten Fotos |
+| M3b | Einführung beim ersten Start: Bildergeschichte und zwei geführte Übungen, überspringbar |
 | M4 | Design, Geschichte, Klang, Vorlesen |
 | M5 | Debugging-Modus, Schleifenkarte, Rätsel 11–25 |
 | M6 | Puzzle-Stecksystem, Parser mit Einrückung, Bedingungen |
