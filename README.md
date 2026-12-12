@@ -14,7 +14,7 @@
 ## Worum geht es?
 
 Pip, der kleine Igel, will zum Stern – und manchmal noch einen Apfel einsammeln. Aber Pip läuft nur,
-wenn man ihm sagt, wie: mit **Karten**. ⬆️ vor, ↰ links, ↱ rechts, 🍎 Apfel – und in Welt 2 «Am Bach» 🐸 hüpfen,
+wenn man ihm sagt, wie: mit **Karten**. ⬆️ vor, ↰ links, ↱ rechts, 🧺 sammeln – und in Welt 2 «Am Bach» 🐸 hüpfen,
 über Steine und das Wasser.
 
 Das Besondere: Gespielt wird **am Tisch, mit echten Papierkarten**. Das Kind legt sein Programm,

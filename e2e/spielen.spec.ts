@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { frisch } from './helfer/spiel';
 
-const LABEL: Record<string, string> = { F: 'vor', L: 'links', R: 'rechts', P: 'Apfel' };
+const LABEL: Record<string, string> = { F: 'vor', L: 'links', R: 'rechts', P: 'sammeln' };
 
 async function lege(page: Page, code: string) {
   for (const c of code) await page.getByRole('button', { name: `Karte ${LABEL[c]} legen` }).click();

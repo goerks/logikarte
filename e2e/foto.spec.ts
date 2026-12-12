@@ -98,7 +98,7 @@ test('K4: Bestätigung zeigt Karten in Feldreihenfolge, Antippen öffnet die Aus
   // Antippen öffnet eine Auswahl mit nur den Karten dieses Rätsels (1-1: nur «vor») plus «leer»
   await feld(page, 4).click();
   const wahl = page.getByRole('dialog', { name: 'Was liegt auf Feld 4?' });
-  await expect(wahl.getByRole('button', { name: /^(vor|links|rechts|Apfel|leer)$/ })).toHaveCount(2);
+  await expect(wahl.getByRole('button', { name: /^(vor|links|rechts|sammeln|leer)$/ })).toHaveCount(2);
   for (const b of await wahl.getByRole('button').all()) {
     const box = (await b.boundingBox())!;
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
@@ -138,9 +138,9 @@ test('Auswahl zeigt im Rätsel mit Apfel alle vier Karten plus «leer»; Mehrzah
   await expect(page.getByRole('status')).toHaveText(/^Bei 2 Feldern bin ich unsicher: Feld 1 und 3\./);
   await feld(page, 3).click();
   const wahl = page.getByRole('dialog');
-  for (const n of ['vor', 'links', 'rechts', 'Apfel', 'leer']) await expect(wahl.getByRole('button', { name: n, exact: true })).toBeVisible();
-  await wahl.getByRole('button', { name: 'Apfel', exact: true }).click();
-  await expect(feld(page, 3)).toHaveAccessibleName(/^Feld 3: Apfel\./);
+  for (const n of ['vor', 'links', 'rechts', 'sammeln', 'leer']) await expect(wahl.getByRole('button', { name: n, exact: true })).toBeVisible();
+  await wahl.getByRole('button', { name: 'sammeln', exact: true }).click();
+  await expect(feld(page, 3)).toHaveAccessibleName(/^Feld 3: sammeln\./);
   await expect(page.getByRole('heading', { name: 'Deine Karten: 3' })).toBeVisible();
 });
 
@@ -193,7 +193,7 @@ test('K3: Foto eines anderen Rätsels fragt, ob gewechselt werden soll', async (
   }
   await dialog.getByRole('button', { name: 'Ja, zu 1-4' }).click();
   await expect(page.getByRole('heading', { name: 'Ich sehe 6 Karten' })).toBeVisible();
-  await expect(feld(page, 3)).toHaveAccessibleName(/^Feld 3: Apfel\./);
+  await expect(feld(page, 3)).toHaveAccessibleName(/^Feld 3: sammeln\./);
   await los(page).click();
   await expect(page).toHaveURL(/#w1-04$/);
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Geschafft!' })).toBeVisible({ timeout: 10000 });
@@ -291,9 +291,16 @@ test('Befund 1: mehr Karten als erlaubt (1-1: 8 statt 6): alle Felder sichtbar, 
     await page.getByRole('dialog').getByRole('button', { name: 'leer', exact: true }).click();
   }
   await expect(page.getByRole('heading', { name: 'Deine Karten: 6' })).toBeVisible();
+  // 6 Karten passen in die Leiste, aber 1-1 hat nur 5 Vorwärts-Karten (M3e): nächster Hinweis, «Los» noch gesperrt
+  await expect(page.getByRole('status')).toHaveText('Du hast 6 Vorwärts-Karten gelegt, es gibt nur 5. Tippe eine davon an und wähle etwas anderes.');
+  await los(page).click();
+  await expect(page.locator('.seenprog li.err')).toHaveCount(6);
+  await feld(page, 6).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'leer', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Deine Karten: 5' })).toBeVisible();
   await los(page).click();
   await expect(page).toHaveURL(/#w1-01$/);
-  await expect(page.locator('.prog .slotcard')).toHaveCount(6);
+  await expect(page.locator('.prog .slotcard')).toHaveCount(5);
 });
 
 test('Befund 1: Lücke, Karte in Feld 7 bei höchstens 6 geht nicht verloren', async ({ page }) => {
@@ -312,17 +319,17 @@ test('Befund 6: Karte, die es in der Aufgabe nicht gibt, ist markiert; «Los» e
   await scannerLiefert(page, legeblatt('w1-02', ['move', 'move', 'pick', 'move']));
   await page.goto('./#foto');
   await waehleFoto(page);
-  const text = 'Die Apfel-Karte gibt es bei dieser Aufgabe nicht. Tippe Feld 3 an und wähle eine andere Karte.';
+  const text = 'Die Sammel-Karte gibt es bei dieser Aufgabe nicht. Tippe Feld 3 an und wähle eine andere Karte.';
   await expect(page.getByRole('status')).toHaveText(text);
   await expect(page.locator('.seenprog li.bad')).toHaveCount(1);
-  await expect(feld(page, 3)).toHaveAccessibleName(/^Feld 3: Apfel, gibt es bei dieser Aufgabe nicht\./);
+  await expect(feld(page, 3)).toHaveAccessibleName(/^Feld 3: sammeln, gibt es bei dieser Aufgabe nicht\./);
   await page.waitForTimeout(500);
   await los(page).click();
   await expect(page).toHaveURL(/#foto$/);
   await expect(page.locator('.seenprog li.err')).toHaveCount(1);
   await feld(page, 3).click();
   const wahl = page.getByRole('dialog');
-  await expect(wahl.getByRole('button', { name: 'Apfel', exact: true })).toHaveCount(0);
+  await expect(wahl.getByRole('button', { name: 'sammeln', exact: true })).toHaveCount(0);
   await wahl.getByRole('button', { name: 'vor', exact: true }).click();
   await expect(page.locator('.seenprog li.bad')).toHaveCount(0);
   await los(page).click();

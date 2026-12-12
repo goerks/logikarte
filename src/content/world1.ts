@@ -22,7 +22,7 @@ export const WORLD1: LevelDef[] = [
   },
   {
     id: 'w1-04', title: 'Ein Apfel für Pip',
-    story: 'Pip hat Hunger. Mit der Apfel-Karte hebt Pip den Apfel auf, wenn er genau darauf steht.',
+    story: 'Pip hat Hunger. Mit der Sammel-Karte hebt Pip den Apfel auf, wenn er genau darauf steht.',
     grid: ['......', '......', 'S.a..G', '......'],
     dir: 'E', cards: ['move', 'turnL', 'turnR', 'pick'], maxCards: 9, supply: { move: 7, turnL: 1, turnR: 1, pick: 2 }, best: 6, solution: 'FFPFFF'
   },

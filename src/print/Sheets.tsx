@@ -1,5 +1,6 @@
 import { CARD_MARKER, CORNER_MARKERS, LAY_CORNER_MARKERS, levelMarker, puzzleCode } from '../core/codes';
 import type { Level } from '../core/level';
+import { supplyOf } from '../core/supply';
 import { key, type CardKind } from '../core/types';
 import { BoardArt } from '../ui/Board';
 import { CARD_COLOR, CARD_LABEL, ICON } from '../ui/Card';
@@ -69,6 +70,7 @@ export function PuzzleSheet({ level }: { level: Level }) {
   const def = level.def, L = puzzleLayout(def), code = puzzleCode(def.id);
   const cs = CORNER.size;
   const corners = cornerCenters().map(([x, y]) => [x - cs / 2, y - cs / 2]);
+  const sup = supplyOf(def);
   const b = L.board, pad = b.cell * 0.12; // Rahmen des Spielfelds: 12 von 100 Einheiten pro Zelle
   return (
     <Page label={`Rätselblatt ${code}`}>
@@ -93,6 +95,8 @@ export function PuzzleSheet({ level }: { level: Level }) {
             <rect x={x} y={L.legend.y + 3} width={s} height={s} rx="2" fill={COLOR[k]} />
             <svg x={x + s / 6} y={L.legend.y + 3 + s / 6} width={(s * 2) / 3} height={(s * 2) / 3} viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">{ICON[k]}</svg>
             <text x={x + s / 2} y={L.legend.y + 22} text-anchor="middle" font-size="3.2" fill={INK}>{CARD_LABEL[k]}</text>
+            {/* Vorrat (M3e) in eigener Zeile unter dem Wort: neben dem Kärtchen ist bei 5 Karten kein Platz */}
+            {Number.isFinite(sup[k]) && <text x={x + s / 2} y={L.legend.y + 26.6} text-anchor="middle" font-size="3.6" font-weight="800" fill={INK} class="psupply">{sup[k]}×</text>}
           </g>
         );
       })}
@@ -122,18 +126,30 @@ export function taskGoal(level: Level): string {
   return n === 1 ? 'Hole den Apfel und bringe Pip zum Stern.' : 'Hole die Äpfel und bringe Pip zum Stern.';
 }
 
-/** Erlaubte Karten als kleine farbige Kärtchen mit Symbol und Wort. */
-function AllowedCards({ cards, x, y, size, gap }: { cards: CardKind[]; x: number; y: number; size: number; gap: number }) {
-  const s = size, icon = s * 0.68;
+/**
+ * Erlaubte Karten als kleine farbige Kärtchen mit Symbol und Wort.
+ * Vorrat (M3e): weisses Schild «4×» an der oberen rechten Ecke, wie die Zahl auf dem Kartenknopf in der App.
+ */
+function AllowedCards({ cards, supply, x, y, size, gap }: { cards: CardKind[]; supply: Record<CardKind, number>; x: number; y: number; size: number; gap: number }) {
+  const s = size, icon = s * 0.68, pw = 6.4, ph = 4.4;
   return (
     <g class="allowed">
-      {cards.map((k, i) => (
-        <g key={k} data-card={k}>
-          <rect x={x + i * (s + gap)} y={y} width={s} height={s} rx={s * 0.16} fill={COLOR[k]} />
-          <svg x={x + i * (s + gap) + (s - icon) / 2} y={y + (s - icon) / 2} width={icon} height={icon} viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">{ICON[k]}</svg>
-          <text x={x + i * (s + gap) + s / 2} y={y + s + 3.4} text-anchor="middle" font-size="2.9" font-weight="700" fill={INK}>{CARD_LABEL[k]}</text>
-        </g>
-      ))}
+      {cards.map((k, i) => {
+        const cx = x + i * (s + gap), n = supply[k];
+        return (
+          <g key={k} data-card={k}>
+            <rect x={cx} y={y} width={s} height={s} rx={s * 0.16} fill={COLOR[k]} />
+            <svg x={cx + (s - icon) / 2} y={y + (s - icon) / 2} width={icon} height={icon} viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">{ICON[k]}</svg>
+            <text x={cx + s / 2} y={y + s + 3.4} text-anchor="middle" font-size="2.9" font-weight="700" fill={INK}>{CARD_LABEL[k]}</text>
+            {Number.isFinite(n) && (
+              <g class="psupply">
+                <rect x={cx + s + 0.2 - pw / 2} y={y + 0.6 - ph / 2} width={pw} height={ph} rx={ph / 2} fill="#fff" stroke={INK} stroke-width="0.45" />
+                <text x={cx + s + 0.2} y={y + 0.6 + 1.1} text-anchor="middle" font-size="3.1" font-weight="800" fill={INK}>{n}×</text>
+              </g>
+            )}
+          </g>
+        );
+      })}
     </g>
   );
 }
@@ -165,7 +181,7 @@ export function TaskCard({ level, x, y }: { level: Level; x: number; y: number }
       </svg>
 
       <text x={m} y={72.6} font-size="3.3" font-weight="800" fill={INK}>Diese Karten darfst du legen:</text>
-      <AllowedCards cards={def.cards} x={m} y={74.5} size={10} gap={3} />
+      <AllowedCards cards={def.cards} supply={supplyOf(def)} x={m} y={75.5} size={9} gap={4.4} />
       <text x={m} y={95} font-size="3.9" font-weight="800" fill={INK} class="pmax">höchstens {def.maxCards} Karten</text>
 
       {/* Code über dem Marker statt darunter: unter dem Marker wäre er in der unteren Reihe am Blattrand abgeschnitten */}

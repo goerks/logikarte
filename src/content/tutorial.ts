@@ -55,6 +55,8 @@ export const INTRO_BASICS: Intro = {
         grid: ['....', 'S.G.', '....'],
         dir: 'E', cards: ['move'], maxCards: 5, supply: { move: 3 }, best: 2, solution: 'FF'
       },
+      // Erste Begegnung mit dem Kartenvorrat (M3e): die Zahl auf dem Knopf ist eben kleiner geworden
+      notes: { 1: 'Die Zahl zeigt, wie viele Karten du noch hast.' },
       winTitle: 'Super!', winText: 'So einfach ist das.'
     },
     {

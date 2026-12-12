@@ -154,15 +154,20 @@ test.describe('Übungen: Grenzfälle ohne Sackgasse (K5)', () => {
     await expect(page.getByRole('dialog').getByRole('heading', { name: 'Toll!' })).toBeVisible({ timeout: 8000 });
   });
 
-  test('schnelles Mehrfachtippen auf «vor» füllt die Leiste, jede Karte lässt sich wegnehmen', async ({ page }) => {
+  test('schnelles Mehrfachtippen auf «vor» braucht den Vorrat auf, Hinweis statt Sackgasse, jede Karte lässt sich wegnehmen', async ({ page }) => {
     await neuesGeraet(page);
     await bisZurUebung(page);
     const vor = knopf(page, 'Karte vor legen');
+    // Übung 1 hat 3 Vorwärts-Karten (M3e): mehr kommen nicht in die Leiste, der Knopf bleibt aber antippbar
     for (let i = 0; i < 5; i++) await vor.click({ delay: 0 });
-    await expect(page.locator('.prog .slotcard')).toHaveCount(5);
-    await expect(vor).toBeDisabled();
-    await expect(page.getByRole('status')).toContainText('diese Karte braucht Pip nicht');
-    for (let n = 5; n > 2; n--) await page.getByRole('button', { name: new RegExp(`^Karte ${n}: vor`) }).click();
+    await expect(page.locator('.prog .slotcard')).toHaveCount(3);
+    await expect(vor).toHaveClass(/used/);
+    await expect(vor.locator('.rest')).toHaveText('0');
+    await expect(page.getByRole('status')).toHaveText('Keine Vorwärts-Karte mehr übrig. Nimm eine aus der Leiste weg, wenn du sie woanders brauchst.');
+    // der Finger zeigt auf die überzählige Karte
+    await expect(page.getByRole('button', { name: /^Karte 3: vor/ })).toHaveClass(/target/);
+    await page.getByRole('button', { name: /^Karte 3: vor/ }).click();
+    await expect(vor.locator('.rest')).toHaveText('1');
     await expect(page.getByRole('status')).toContainText('«Los»');
     await knopf(page, 'Los').click();
     await expect(page.getByRole('heading', { name: 'Super!' })).toBeVisible({ timeout: 8000 });

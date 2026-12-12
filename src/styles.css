@@ -94,11 +94,18 @@ svg { display: block; }
 button.pick { /* nur der Kartenknopf; «.card.pick» ist die Apfel-Karte */  aspect-ratio: 1; padding: 0; border-radius: 16px; transition: transform .1s; max-height: 120px; }
 button.pick:active:not(:disabled) { transform: scale(.94); }
 button.pick:disabled { opacity: .4; }
+/* M3e: Restzahl auf dem Kartenknopf (Kartenvorrat); aufgebraucht: grau, aber antippbar (Hinweis) */
+button.pick { position: relative; }
+.pick .rest { position: absolute; top: -8px; right: -8px; min-width: 36px; height: 36px; padding: 0 6px; border-radius: 18px; z-index: 2;
+  display: grid; place-items: center; background: #fff; color: var(--ink); border: 3px solid var(--ink); font: 600 22px/1 Fredoka, Nunito, sans-serif;
+  box-shadow: 0 2px 0 rgba(29, 26, 58, .25); pointer-events: none; }
+.pick.used .card { background: #b9b4cc; box-shadow: none; }
+.pick.used .rest { background: #ece8f6; color: #8d88b8; border-color: #8d88b8; }
 
 .controls { display: flex; gap: 12px; align-items: center; }
 .go { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 64px; padding: 0 24px; border-radius: 999px;
   background: var(--go); color: #fff; font: 600 26px Fredoka, sans-serif; box-shadow: 0 6px 0 #047a5b; }
-.go svg { width: 28px; height: 28px; }
+.go svg { width: 28px; height: 28px; flex: none; }
 .go:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 3px 0 #047a5b; }
 .go:disabled { opacity: .45; }
 .go.alt { background: var(--paper); color: var(--ink); box-shadow: 0 6px 0 #cfc7ab; border: 2px solid var(--line); }
@@ -246,6 +253,13 @@ button.pick:disabled { opacity: .4; }
 .seen .controls .go { min-width: 240px; white-space: nowrap; }
 .seen .controls .go.alt { font-size: 22px; }
 @media (prefers-reduced-motion: reduce) { .seenprog li.err .slotcard { animation: none; } }
+/* M3e: Spielfeld der Aufgabe in der Bestätigung; quer links neben den Karten (hoch darüber, siehe Ende) */
+.seenbody:has(.seenboard) { max-width: 1160px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); column-gap: clamp(16px, 3vw, 36px); }
+.seenbody > h2, .seenbody > .adopted { grid-column: 1 / -1; }
+.seenboard { grid-column: 1; grid-row: span 2; display: grid; place-items: start center; }
+.seenboard .board { width: 100%; max-height: calc(100dvh - 260px); }
+.seenbody > .seenprog, .seenbody > .controls { grid-column: 2; }
+.seenbody > .controls { align-self: start; }
 
 /* Einführung (M3b): Bildergeschichte und geführte Übungen */
 .intro { height: 100%; display: flex; flex-direction: column; }
@@ -396,4 +410,8 @@ button.pick.target, .go.target { position: relative; }
   .landart { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; }
   .overlay.side { place-items: end center; }
   .psecs { grid-template-columns: minmax(0, 1fr); }
+  /* Bestätigung hoch: Spielfeld über den Karten, flach genug, dass «Los» ohne Scrollen sichtbar bleibt */
+  .seenbody:has(.seenboard) { grid-template-columns: minmax(0, 1fr); max-width: 760px; }
+  .seenboard, .seenbody > .seenprog, .seenbody > .controls { grid-column: 1; grid-row: auto; }
+  .seenboard .board { max-height: 30dvh; }
 }

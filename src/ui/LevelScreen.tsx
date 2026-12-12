@@ -3,9 +3,10 @@ import { cardsToProgram } from '../core/cards';
 import { puzzleCode } from '../core/codes';
 import { simulate, type Ev } from '../core/interpreter';
 import { inside, type Level } from '../core/level';
+import { remaining } from '../core/supply';
 import { DX, DY, key, type CardKind, type Pos } from '../core/types';
 import { Board, type BoardFx, type Mood, type PipView } from './Board';
-import { Card, CARD_LABEL } from './Card';
+import { Card, CARD_LABEL, CARD_NAME } from './Card';
 import { IconBack, IconCamera, IconClear, IconPlay, IconRetry, IconSpeak, IconUndo, Stars } from './icons';
 import { Finger } from './Finger';
 import { Pip } from './Pip';
@@ -66,6 +67,8 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
   const [fx, setFx] = useState<BoardFx>(null);
   // Übung geschafft: das Jubel-Fenster kommt kurz nach der Landung, damit man Pip auf dem Stern sieht
   const [cheer, setCheer] = useState(false);
+  // Aufgebrauchte Kartenart angetippt (M3e): Hinweis, bis die Leiste sich ändert
+  const [empty, setEmpty] = useState<CardKind | null>(null);
   const timer = useRef<number | undefined>(undefined);
   // Zwischenschritte eines Sprungs (Flug, Platsch, zurück); werden mit reset abgebrochen
   const subs = useRef<number[]>([]);
@@ -79,7 +82,7 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
     clearTimeout(timer.current);
     subs.current.forEach(clearTimeout); subs.current = [];
     setPip(startPip()); setItems(new Set(level.items.map(key)));
-    setActive(null); setErrAt(null); setMissPick(null); setHopApple(null); setFx(null); setCheer(false); setMood('idle'); setDone(null); setPhase('edit');
+    setActive(null); setErrAt(null); setMissPick(null); setHopApple(null); setFx(null); setCheer(false); setEmpty(null); setMood('idle'); setDone(null); setPhase('edit');
   };
 
   // Level wechselt: alles zurück auf Anfang (oder auf die Karten aus dem Foto).
@@ -97,8 +100,14 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
     return () => clearTimeout(t);
   }, [guide, phase]);
 
-  const edit = (next: CardKind[]) => { if (phase !== 'edit') reset(); setCards(next); };
-  const add = (k: CardKind) => { if (phase === 'running' || cards.length >= def.maxCards) return; edit([...cards, k]); };
+  // Restzahl je Kartenart (M3e): Infinity bei unbegrenzt (dann ohne Zahl)
+  const rest = useMemo(() => remaining(def, cards), [def, cards]);
+  const edit = (next: CardKind[]) => { if (phase !== 'edit') reset(); setEmpty(null); setCards(next); };
+  const add = (k: CardKind) => {
+    if (phase === 'running' || cards.length >= def.maxCards) return;
+    if (rest[k] <= 0) { if (phase !== 'edit') reset(); setEmpty(k); return; }
+    edit([...cards, k]);
+  };
   const removeAt = (i: number) => { if (phase === 'running') return; edit(cards.filter((_, j) => j !== i)); };
 
   const play = (list: CardKind[] = cards) => {
@@ -168,7 +177,10 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
     timer.current = window.setTimeout(tick, 250);
   };
 
+  const emptyText = empty && `Keine ${CARD_NAME[empty]} mehr übrig. Nimm eine aus der Leiste weg, wenn du sie woanders brauchst.`;
+
   const hint = useMemo(() => {
+    if (emptyText && phase === 'edit') return emptyText;
     switch (phase) {
       case 'running': return 'Pip läuft …';
       case 'bump': {
@@ -182,16 +194,16 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
         }
       }
       case 'end':
-        if (done?.itemsLeft && missPick !== null) return `Bei Karte ${missPick + 1} lag unter Pip kein Apfel. Die Apfel-Karte wirkt nur, wenn Pip genau auf dem Apfel steht.`;
-        if (done?.itemsLeft && hopApple !== null) return `Ein Apfel fehlt noch. Bei Karte ${hopApple + 1} ist Pip über den Apfel gehüpft. Dabei bleibt der Apfel liegen. Pip muss auf dem Apfel stehen, dann die Apfel-Karte.`;
-        if (done?.itemsLeft) return 'Ein Apfel fehlt noch. Lege die Apfel-Karte, wenn Pip auf dem Apfel steht.';
+        if (done?.itemsLeft && missPick !== null) return `Bei Karte ${missPick + 1} lag unter Pip kein Apfel. Die Sammel-Karte wirkt nur, wenn Pip genau auf dem Apfel steht.`;
+        if (done?.itemsLeft && hopApple !== null) return `Ein Apfel fehlt noch. Bei Karte ${hopApple + 1} ist Pip über den Apfel gehüpft. Dabei bleibt der Apfel liegen. Pip muss auf dem Apfel stehen, dann die Sammel-Karte.`;
+        if (done?.itemsLeft) return 'Ein Apfel fehlt noch. Lege die Sammel-Karte, wenn Pip auf dem Apfel steht.';
         return 'Die Karten sind fertig, aber Pip ist noch nicht beim Stern.';
       case 'limit': return 'Das Programm hört nicht mehr auf. Pip macht eine Pause.';
       default:
         if (cards.length >= def.maxCards) return 'Die Leiste ist voll. Fertig? Dann drücke auf «Los». Oder tippe eine Karte in der Leiste an, um sie wegzunehmen.';
         return cards.length ? 'Fertig? Dann drücke auf «Los».' : 'Tippe unten auf eine Karte. Sie kommt in die Leiste.';
     }
-  }, [phase, errAt, stop, done, missPick, hopApple, cards.length, def.maxCards]);
+  }, [phase, errAt, stop, done, missPick, hopApple, cards.length, def.maxCards, emptyText]);
 
   // Geführt: Was ist der nächste Schritt, und was sagt die Sprechblase dazu?
   const lead = useMemo((): { target: Target; text: string } | null => {
@@ -199,6 +211,12 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
     if (phase === 'running') return { target: null, text: 'Pip läuft …' };
     if (phase === 'win') return { target: null, text: `${guide.winTitle} ${guide.winText}` };
     const { steps } = guide;
+    if (emptyText) {
+      // Aufgebrauchte Art angetippt: Hinweis, der Finger zeigt weiter auf den richtigen nächsten Schritt
+      const fit = cards.length < steps.length && cards.every((c, i) => c === steps[i]);
+      const i = fit ? -1 : cards.findIndex((c, j) => c !== steps[j]);
+      return { target: fit ? { t: 'card', k: steps[cards.length] } : i >= 0 ? { t: 'slot', i } : { t: 'go' }, text: emptyText };
+    }
     const fits = cards.length <= steps.length && cards.every((c, i) => c === steps[i]);
     if (!fits) {
       // Auf die erste falsche Karte zeigen; jedes Wegnehmen macht die Leiste kürzer, also endet es immer richtig.
@@ -214,7 +232,7 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
     const note = guide.notes?.[i];
     const praise = i > 0 && phase === 'edit' ? 'Gut! ' : '';
     return { target: { t: 'card', k }, text: again + praise + (note ? `${note} ${ask}` : ask) };
-  }, [guide, phase, cards]);
+  }, [guide, phase, cards, emptyText]);
   const target = lead?.target ?? null;
   // Klasse für Knöpfe: geführt leuchtet das Ziel, alles andere ist gedämpft (aber bedienbar).
   const mark = (is: boolean) => (guide ? (is ? ' target' : ' dim') : '');
@@ -284,13 +302,19 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
           </section>
 
           <section class={`palette${def.cards.length > 4 ? ' many' : ''}`} aria-label="Karten">
-            {def.cards.map((k) => (
-              <button key={k} class={`pick${mark(isCard(k))}`} onClick={() => add(k)} disabled={running || cards.length >= def.maxCards}
-                aria-label={`Karte ${CARD_LABEL[k]} legen`}>
-                <Card kind={k} />
-                {isCard(k) && <Finger />}
-              </button>
-            ))}
+            {def.cards.map((k) => {
+              // Restzahl als Plakette; aufgebraucht: grau, aber antippbar (Hinweis statt stummer Sperre)
+              const n = rest[k], limited = Number.isFinite(n);
+              return (
+                <button key={k} class={`pick${mark(isCard(k))}${limited && n <= 0 ? ' used' : ''}`} onClick={() => add(k)} disabled={running || cards.length >= def.maxCards}
+                  aria-label={`Karte ${CARD_LABEL[k]} legen`} aria-describedby={limited ? `rest-${k}` : undefined}>
+                  <Card kind={k} />
+                  {limited && <span class="rest" aria-hidden="true">{n}</span>}
+                  {limited && <span class="sr" id={`rest-${k}`}>{n > 0 ? `noch ${n} übrig` : 'keine mehr übrig'}</span>}
+                  {isCard(k) && <Finger />}
+                </button>
+              );
+            })}
           </section>
 
           <div class="controls">

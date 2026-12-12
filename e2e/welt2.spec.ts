@@ -138,11 +138,11 @@ test.describe('Bühne: Wasser, Hüpfen, Platsch', () => {
     await expect(pip(page)).toHaveAttribute('style', feldMitte(0, 2));
 
     await page.goto('./#w2-02');
-    await lege(page, 'RJJ'); // nach unten, ein Sprung, dann über den Rand
+    await lege(page, 'RFFJ'); // nach unten bis vor den Rand, dann über den Rand (eine Hüpf-Karte im Vorrat, M3e)
     await knopf(page, 'Los').click();
-    await expect(hinweis(page)).toHaveText('Hoppla! Bei Karte 3 würde Pip über den Rand hüpfen. Beim Hüpfen braucht er ein freies Feld zum Landen.', { timeout: 6000 });
+    await expect(hinweis(page)).toHaveText('Hoppla! Bei Karte 4 würde Pip über den Rand hüpfen. Beim Hüpfen braucht er ein freies Feld zum Landen.', { timeout: 6000 });
     await expect(page.locator('.prog li.err')).toHaveCount(1);
-    await expect(page.locator('.prog li').nth(2)).toHaveClass(/err/);
+    await expect(page.locator('.prog li').nth(3)).toHaveClass(/err/);
     await expect(pip(page)).toHaveAttribute('style', feldMitte(0, 2));
   });
 
@@ -155,14 +155,15 @@ test.describe('Bühne: Wasser, Hüpfen, Platsch', () => {
   });
 
   test('Hüpfen über den Apfel: der Apfel bleibt liegen, Hinweis nennt die Hüpf-Karte', async ({ page }) => {
-    await page.goto('./#w2-04');
+    // 2-5: eine Hüpf-Karte (Vorrat M3e); Pip hüpft über den Apfel und kommt so nicht mehr zum Stern
+    await page.goto('./#w2-05');
     await expect(page.locator('svg.board .apple')).toHaveCount(1);
-    await lege(page, 'JJFRF'); // über den Apfel, über den Bach, zum Stern, aber ohne Apfel
+    await lege(page, 'RFLJ'); // ein Feld nach unten, dann über den Apfel
     await knopf(page, 'Los').click();
-    await expect(hinweis(page)).toHaveText('Ein Apfel fehlt noch. Bei Karte 1 ist Pip über den Apfel gehüpft. Dabei bleibt der Apfel liegen. Pip muss auf dem Apfel stehen, dann die Apfel-Karte.', { timeout: 8000 });
+    await expect(hinweis(page)).toHaveText('Ein Apfel fehlt noch. Bei Karte 4 ist Pip über den Apfel gehüpft. Dabei bleibt der Apfel liegen. Pip muss auf dem Apfel stehen, dann die Sammel-Karte.', { timeout: 8000 });
     await expect(page.locator('svg.board .apple')).toHaveCount(1);
-    await expect(page.locator('.prog li').nth(0)).toHaveClass(/err/);
-    await expect(pip(page)).toHaveAttribute('style', feldMitte(5, 2));
+    await expect(page.locator('.prog li').nth(3)).toHaveClass(/err/);
+    await expect(pip(page)).toHaveAttribute('style', feldMitte(2, 1));
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 

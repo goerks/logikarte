@@ -109,7 +109,7 @@ test('K4: vier Bilderseiten mit Bild, kurzem Text, Vorlesen und «Weiter»; die 
     await expect(page.locator('.introbody .art')).toBeVisible();
     if (vorlesen) await expect(knopf(page, 'Vorlesen')).toBeVisible();
     if (i === 1) {
-      for (const [k, lbl] of [['move', 'vor'], ['turnL', 'links'], ['turnR', 'rechts'], ['pick', 'Apfel']]) {
+      for (const [k, lbl] of [['move', 'vor'], ['turnL', 'links'], ['turnR', 'rechts'], ['pick', 'sammeln']]) {
         await expect(page.locator(`.cards4 .card.${k}`)).toContainText(lbl);
       }
     }

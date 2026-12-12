@@ -63,23 +63,25 @@ test('Foto einer Welt-2-Aufgabe vor der Hüpf-Einführung: erst Einführung, dan
 
 test('Über den Stern hüpfen zählt nicht: Pip steht hinter dem Stern, Hinweis «noch nicht beim Stern»', async ({ page }) => {
   await frisch(page);
-  await page.goto('./#w2-01');
-  await lege(page, 'FJJ'); // über den Stein, dann über den Stern hinaus
+  // 2-5: Apfel holen, unten herum bis unter den Stern, dann mit der einen Hüpf-Karte (Vorrat M3e) über den Stern hinaus
+  await page.goto('./#w2-05');
+  await lege(page, 'FRFPFFLFFFFLJ');
   await knopf(page, 'Los').click();
-  await expect(hinweis(page)).toHaveText('Die Karten sind fertig, aber Pip ist noch nicht beim Stern.', { timeout: 8000 });
-  await expect(page.locator('svg.board g.pip')).toHaveAttribute('style', /translate\(550px, 250px\)/);
+  await expect(hinweis(page)).toHaveText('Die Karten sind fertig, aber Pip ist noch nicht beim Stern.', { timeout: 12000 });
+  await expect(page.locator('svg.board g.pip')).toHaveAttribute('style', /translate\(550px, 150px\)/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('Hüpfen direkt am Rand (übersprungenes Feld schon draussen): Karte markiert, Pip bleibt', async ({ page }) => {
   await frisch(page);
-  await page.goto('./#w2-01');
-  await lege(page, 'FJJJ'); // über den Stern auf Feld 5 (ganz rechts), dann hüpfen ins Leere
+  // 2-5: unten herum ganz nach rechts, dann hüpfen ins Leere (eine Hüpf-Karte im Vorrat, M3e)
+  await page.goto('./#w2-05');
+  await lege(page, 'RFFFLFFFFFJ');
   await knopf(page, 'Los').click();
-  await expect(hinweis(page)).toContainText('Hoppla! Bei Karte 4', { timeout: 10000 });
+  await expect(hinweis(page)).toContainText('Hoppla! Bei Karte 11', { timeout: 12000 });
   await expect(page.locator('.prog li.err')).toHaveCount(1);
-  await expect(page.locator('.prog li').nth(3)).toHaveClass(/err/);
-  await expect(page.locator('svg.board g.pip')).toHaveAttribute('style', /translate\(550px, 250px\)/);
+  await expect(page.locator('.prog li').nth(10)).toHaveClass(/err/);
+  await expect(page.locator('svg.board g.pip')).toHaveAttribute('style', /translate\(550px, 350px\)/);
 });
 
 test('Zur Weltkarte mitten im Platsch: keine hängigen Zeitgeber, keine Fehler', async ({ page }) => {
@@ -97,16 +99,21 @@ test('Zur Weltkarte mitten im Platsch: keine hängigen Zeitgeber, keine Fehler',
 });
 
 for (const def of [WORLD2[3], WORLD2[4]]) {
-  test(`${def.id}: volle Leiste mit fünf Kartenknöpfen – Touch-Ziele ≥ 44 px, «Los» ohne Scrollen sichtbar`, async ({ page }) => {
+  test(`${def.id}: ganzer Vorrat in der Leiste (2-5: volle Leiste) mit fünf Kartenknöpfen – Touch-Ziele ≥ 44 px, «Los» ohne Scrollen sichtbar`, async ({ page }) => {
     await frisch(page);
     await page.goto(`./#${def.id}`);
-    await lege(page, 'F'.repeat(def.maxCards));
+    // So viele Karten wie möglich: jede Art bis zum Vorrat (M3e), höchstens maxCards
+    const code = { move: 'F', turnL: 'L', turnR: 'R', pick: 'P', jump: 'J' } as const;
+    const alle = def.cards.flatMap((k) => code[k].repeat(def.supply![k]!)).join('').slice(0, def.maxCards);
+    await lege(page, alle);
+    await expect(page.locator('.prog .slotcard')).toHaveCount(alle.length);
+    if (def.id === 'w2-05') expect(alle.length).toBe(def.maxCards);
     const ziele = [
       ...(await page.locator('.palette button').all()),
       ...(await page.locator('.prog li button').all()),
       ...(await page.locator('.controls button').all())
     ];
-    expect(ziele.length).toBeGreaterThanOrEqual(5 + def.maxCards + 3);
+    expect(ziele.length).toBeGreaterThanOrEqual(5 + alle.length + 3);
     for (const b of ziele) {
       const box = (await b.boundingBox())!;
       expect(Math.min(box.width, box.height), `Touch-Ziel ${await b.getAttribute('aria-label') ?? await b.textContent()}`).toBeGreaterThanOrEqual(44);
@@ -114,6 +121,11 @@ for (const def of [WORLD2[3], WORLD2[4]]) {
     await expect(knopf(page, 'Los')).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.palette button')).toHaveCount(5);
     for (const b of await page.locator('.palette button').all()) await expect(b).toBeInViewport({ ratio: 1 });
+    // Restzahlen sichtbar und für Kinder gross genug
+    for (const r of await page.locator('.palette .rest').all()) {
+      await expect(r).toBeInViewport({ ratio: 1 });
+      expect((await r.boundingBox())!.height).toBeGreaterThanOrEqual(30);
+    }
     const breite = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect(breite).toBeLessThanOrEqual(1);
   });

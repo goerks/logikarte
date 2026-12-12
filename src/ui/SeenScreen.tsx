@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'preact/hooks';
 import { puzzleCode } from '../core/codes';
 import type { Level } from '../core/level';
+import { overSupply, remaining, type Overdraw } from '../core/supply';
+import { key } from '../core/types';
 import type { CardKind } from '../core/types';
 import type { ScanResult } from '../scan/types';
-import { Card, CARD_LABEL } from './Card';
+import { BoardArt } from './Board';
+import { Card, CARD_LABEL, CARD_NAME, cardNames } from './Card';
 import { IconBack, IconCamera, IconPlay } from './icons';
 
 /** Feldinhalt in der Bestätigung: Karte, unsicher ('?') oder leer. */
@@ -15,8 +18,6 @@ const LOCK_MS = 400;
 const fieldName = (f: Field) => (f === null ? 'leer' : f === '?' ? 'unsicher, Fragezeichen' : CARD_LABEL[f]);
 const list = (nums: number[]) => (nums.length === 1 ? `${nums[0]}` : `${nums.slice(0, -1).join(', ')} und ${nums[nums.length - 1]}`);
 const karten = (n: number) => (n === 1 ? '1 Karte' : `${n} Karten`);
-/** Kartenname im Satz: «Die Apfel-Karte gibt es …» */
-const CARD_NAME: Record<CardKind, string> = { move: 'Vorwärts-Karte', turnL: 'Links-Karte', turnR: 'Rechts-Karte', pick: 'Apfel-Karte', jump: 'Hüpf-Karte' };
 
 /** Zu viele Karten für die Aufgabe (Legeblatt hat 15 Felder, die Aufgabe erlaubt weniger)? Zählt Karten und «?». */
 export function tooManyHint(fields: Field[], max: number): string | null {
@@ -32,6 +33,20 @@ export function notAllowedHint(fields: Field[], allowed: CardKind[]): string | n
   const kinds = [...new Set(bad.map((b) => b.f))];
   const what = kinds.length === 1 ? `Die ${CARD_NAME[kinds[0]]} gibt` : `Die ${kinds.map((k) => CARD_NAME[k]).join(' und die ')} gibt`;
   return `${what} es bei dieser Aufgabe nicht. Tippe ${bad.length === 1 ? `Feld ${bad[0].n}` : `die Felder ${list(bad.map((b) => b.n))}`} an und wähle eine andere Karte.`;
+}
+
+/** Gelegte Karten (ohne leere und unsichere Felder). */
+const laid = (fields: Field[]) => fields.filter((f): f is CardKind => f !== null && f !== '?');
+
+/**
+ * Kartenvorrat überzogen (M3e): mehr Karten einer Art gelegt, als es in der Aufgabe gibt.
+ * «Du hast 2 Links-Karten gelegt, es gibt nur 1. Tippe eine an und wähle etwas anderes.»
+ */
+export function overSupplyHint(over: Overdraw[]): string | null {
+  if (!over.length) return null;
+  const what = over.map((o) => `${cardNames(o.kind, o.used)} gelegt, es gibt nur ${o.max}`);
+  const n = over.reduce((s, o) => s + o.over, 0);
+  return `Du hast ${what.join('. Und du hast ')}. Tippe ${n === 1 ? 'eine' : n} davon an und wähle etwas anderes.`;
 }
 
 /** Überschrift: zählt nur Karten; unsichere Felder extra. Nach einer Änderung sind es «deine» Karten. */
@@ -83,9 +98,14 @@ export function SeenScreen({ level, result, onBack, onRetry, onRun }: Props) {
   const tooMany = tooManyHint(fields, def.maxCards);
   const notAllowed = notAllowedHint(fields, def.cards);
   const badFields = fields.flatMap((f, i) => (f !== null && f !== '?' && !def.cards.includes(f) ? [i] : []));
+  // Vorrat überzogen: alle Felder dieser Arten markieren (jede davon kann das Kind ändern)
+  const over = overSupply(def, laid(fields));
+  const overHint = overSupplyHint(over);
+  // erst zeigen, wenn «zu viele Karten» und «gibt es nicht» erledigt sind (ein Problem nach dem anderen)
+  const overFields = tooMany || notAllowed ? [] : fields.flatMap((f, i) => (f !== null && f !== '?' && over.some((o) => o.kind === f) ? [i] : []));
   // Felder nach der höchstens erlaubten Anzahl Karten
   const extraFields = fields.flatMap((f, i) => (f !== null && fields.slice(0, i + 1).filter((g) => g !== null).length > def.maxCards ? [i] : []));
-  const locked = !!(tooMany || notAllowed || unsure.length);
+  const locked = !!(tooMany || notAllowed || overHint || unsure.length);
   // Foto ohne Aufgabenkarte, aber aus einem offenen Rätsel heraus: dieses Rätsel wird genommen
   const adopted = result.warnings.some((w) => w.kind === 'noTask');
 
@@ -98,6 +118,7 @@ export function SeenScreen({ level, result, onBack, onRetry, onRun }: Props) {
     if (!ready) return;
     if (tooMany) { setMarked(extraFields); setProblem(tooMany); return; }
     if (notAllowed) { setMarked(badFields); setProblem(notAllowed); return; }
+    if (overHint) { setMarked(overFields); setProblem(overHint); return; }
     if (unsure.length) {
       setMarked(unsure.map((n) => n - 1));
       setProblem(unsure.length === 1
@@ -105,18 +126,20 @@ export function SeenScreen({ level, result, onBack, onRetry, onRun }: Props) {
         : `Bei ${unsure.length} Feldern bin ich unsicher: Feld ${list(unsure)}. Tippe die Fragezeichen an und wähle die richtigen Karten.`);
       return;
     }
-    const cards = fields.filter((f): f is CardKind => f !== null && f !== '?');
+    const cards = laid(fields);
     if (!cards.length) { setProblem('Ich sehe keine Karte. Lege Karten in die Felder und fotografiere nochmal.'); return; }
     onRun(cards);
   };
 
-  const hint = problem ?? tooMany ?? notAllowed
+  const hint = problem ?? tooMany ?? notAllowed ?? overHint
     ?? (unsure.length === 1 ? 'Bei einem Feld bin ich unsicher (?). Tippe es an und wähle die richtige Karte.'
       : unsure.length ? `Bei ${unsure.length} Feldern bin ich unsicher (?). Tippe sie an und wähle die richtigen Karten.`
         : 'Stimmt alles? Dann drücke auf «Los». Sonst tippe eine Karte an, um sie zu ändern.');
 
-  // Auswahl: nur Karten, die es in diesem Rätsel gibt, plus «leer».
-  const options: (CardKind | null)[] = [...def.cards, null];
+  // Auswahl: nur Karten, die es in diesem Rätsel gibt und von denen noch eine übrig ist
+  // (ohne das angetippte Feld gezählt), plus «leer».
+  const left = picking === null ? null : remaining(def, laid(fields.filter((_, j) => j !== picking)));
+  const options: (CardKind | null)[] = [...def.cards.filter((k) => !left || left[k] > 0), null];
 
   return (
     <div class="seen">
@@ -133,13 +156,20 @@ export function SeenScreen({ level, result, onBack, onRetry, onRun }: Props) {
         <h2>{seenTitle(fields, changed)}</h2>
         {adopted && <p class="adopted">Aufgabe {puzzleCode(def.id)} vom iPad</p>}
 
+        {/* M3e: Spielfeld der Aufgabe zum Vergleichen, Pip in Startrichtung (quer links, hoch oben) */}
+        <div class="seenboard">
+          <svg class="board" viewBox={`-12 -12 ${level.w * 100 + 24} ${level.h * 100 + 24}`} role="img" aria-label={`Spielfeld der Aufgabe ${puzzleCode(def.id)}`}>
+            <BoardArt level={level} pip={{ x: level.start.x, y: level.start.y, angle: level.dir * 90 }} items={new Set(level.items.map(key))} mood="idle" />
+          </svg>
+        </div>
+
         <section class="prog seenprog" aria-label="Erkannte Karten">
           <ol>
             {fields.map((f, i) => (
-              <li key={i} class={`${f === null ? 'empty' : ''} ${marked.includes(i) ? 'err' : ''} ${picking === i ? 'on' : ''} ${badFields.includes(i) ? 'bad' : ''} ${i >= def.maxCards ? 'over' : ''}`}>
+              <li key={i} class={`${f === null ? 'empty' : ''} ${marked.includes(i) ? 'err' : ''} ${picking === i ? 'on' : ''} ${badFields.includes(i) || overFields.includes(i) ? 'bad' : ''} ${i >= def.maxCards ? 'over' : ''}`}>
                 <span class="num">{i + 1}</span>
                 <button class={`slotcard ${f === null ? 'none' : ''}`} onClick={() => setPicking(i)}
-                  aria-label={`Feld ${i + 1}: ${fieldName(f)}${badFields.includes(i) ? ', gibt es bei dieser Aufgabe nicht' : ''}. Antippen zum Ändern`}>
+                  aria-label={`Feld ${i + 1}: ${fieldName(f)}${badFields.includes(i) ? ', gibt es bei dieser Aufgabe nicht' : overFields.includes(i) ? ', zu viele davon gelegt' : ''}. Antippen zum Ändern`}>
                   {f === '?' ? <span class="card qcard" aria-hidden="true">?</span>
                     : f ? <Card kind={f} label={false} /> : null}
                 </button>

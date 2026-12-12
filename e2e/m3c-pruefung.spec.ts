@@ -8,6 +8,7 @@ import { ALL_LEVELS } from '../src/content/worlds';
 /** Aufgabenbogen: 6 Aufgaben pro Blatt (mit Welt 2 zwei Blätter). */
 const BOEGEN = Math.ceil(ALL_LEVELS.length / 6);
 import { CARD_MARKER, LAY_CORNER_MARKERS, decodeGrid, levelMarker, puzzleCode } from '../src/core/codes';
+import { overSupply } from '../src/core/supply';
 import type { CardKind } from '../src/core/types';
 import { CARD, CARD_GRID, CARD_INSET, CARD_SHEET, CORNER, PAGE, TASK_CARD, TASK_MARKER, cornerCenters, layBoardLayout, taskCardSlots, type Rect } from '../src/print/layout';
 import { CARD_LABEL } from '../src/ui/Card';
@@ -212,13 +213,19 @@ test.describe('Druck im PDF (K1–K3)', () => {
 const LEGE = korpus(join(KORPUS, 'legeblatt'));
 const maxOf = (id: string) => ALL_LEVELS.find((d) => d.id === id)!.maxCards;
 const lastCard = (s: (CardKind | '?' | null)[]) => s.reduce((m, f, i) => (f ? i : m), -1);
+/** Liegt im Korpusbild eine Karte, die es im Rätsel nicht gibt, oder mehr einer Art, als der Vorrat hergibt (M3e)? */
+const zuViele = (id: string, s: (CardKind | '?' | null)[]) => {
+  const def = ALL_LEVELS.find((d) => d.id === id)!, cards = s.filter((f): f is CardKind => f !== null && f !== '?');
+  return cards.some((c) => !def.cards.includes(c)) || overSupply(def, cards).length > 0;
+};
 
 test.describe('Erkennung Legeblatt mit echtem Scanner', () => {
   test.beforeEach(async ({ page }) => { await frisch(page); });
 
   test('K4: Korpusbild Legeblatt über «Foto auswählen» → Bestätigung mit richtigem Rätsel und Karten → «Los»', async ({ page }) => {
     test.setTimeout(90_000);
-    const bilder = LEGE.filter((b) => b.levelId && lastCard(b.slots) < maxOf(b.levelId)).slice(0, 3);
+    // Korpusbilder liegen zufällig; «Los» geht nur mit erlaubten Karten im Vorrat (M3e; die Sperre prüft m3e-vorrat.spec.ts)
+    const bilder = LEGE.filter((b) => b.levelId && lastCard(b.slots) < maxOf(b.levelId) && !zuViele(b.levelId, b.slots)).slice(0, 3);
     expect(bilder.length).toBeGreaterThan(0);
     let ok = 0;
     for (const b of bilder) {

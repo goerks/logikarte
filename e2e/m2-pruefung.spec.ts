@@ -185,12 +185,13 @@ test.describe('K4/K5 Code in der App', () => {
 test.describe('K9 Pip schaut in Laufrichtung', () => {
   test('nach jeder Drehung zeigt Pip in die neue Richtung', async ({ page }) => {
     await frisch(page);
-    await oeffne(page, 'w1-02');
+    // 1-5: links 2, rechts 3 im Vorrat (M3e)
+    await oeffne(page, 'w1-05');
     const pip = page.locator('svg.board g.pip');
     await expect(pip).toHaveAttribute('style', /rotate\(0deg\)/);
-    await lege(page, 'RRLLL');
+    await lege(page, 'LLRRR');
     await page.getByRole('button', { name: 'Los' }).click();
-    for (const deg of [90, 180, 90, 0, -90]) await expect(pip).toHaveAttribute('style', new RegExp(`rotate\\(${deg}deg\\)`), { timeout: 3000 });
+    for (const deg of [-90, -180, -90, 0, 90]) await expect(pip).toHaveAttribute('style', new RegExp(`rotate\\(${deg}deg\\)`), { timeout: 3000 });
   });
 });
 
@@ -204,11 +205,12 @@ test.describe('Grenzfälle', () => {
     await oeffne(page, 'w1-05');
     const def = WORLD1[4];
     await lege(page, def.solution);
-    await lege(page, 'FFF');
+    await lege(page, 'FFR'); // Lösung plus 3: vor 8 und rechts 3 sind damit ganz aufgebraucht (Vorrat M3e)
     await expect(page.locator('.prog .slotcard')).toHaveCount(def.maxCards);
     for (const b of await page.getByRole('region', { name: 'Karten' }).getByRole('button').all()) await expect(b).toBeDisabled();
     await page.getByRole('button', { name: 'Letzte Karte weg' }).click();
-    await expect(page.getByRole('button', { name: 'Karte vor legen' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Karte rechts legen' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Karte rechts legen' })).toHaveAccessibleDescription('noch 1 übrig');
   });
 
   test('schnelles Mehrfachtippen auf «Los» startet Pip nur einmal', async ({ page }) => {
