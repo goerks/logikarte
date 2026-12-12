@@ -17,7 +17,7 @@ Eine Etappe entspricht einem Meilenstein aus [konzept.md](konzept.md) und endet 
 | Qualität und Test | `qualitaet-test` | Abnahme gegen Kriterien, End-to-End-Tests, Spieltest-Vorbereitung | Produktcode reparieren |
 | Review | `review` | Code, Architektur, Datenschutz | Dateien ändern |
 | KI-Testspielerin | `testspielerin` | spielt als 8–9-jähriges Kind frisch alles durch, beurteilt Logik und Lernkurve | Code oder Lösungen ansehen |
-| Produktverantwortung | Mensch (Vater) | Richtung, offene Fragen, Freigabe zum Merge, Testfotos | |
+| Produktverantwortung | Mensch (Elternteil) | Richtung, offene Fragen, Testen am ausgelieferten Stand, Testfotos | |
 | Testspielerin | Mensch (Tochter) | Spass, Verständnis, Stolpersteine | |
 
 Bau- und Prüfrollen sind getrennt: Wer baut, nimmt nicht selbst ab.
@@ -33,7 +33,7 @@ Spezifizieren ─► Gestalten ─► Bauen (Kern zuerst, dann parallel, in Teil
                                          ▼
                  Retro (Prozess verbessern) ─► Pull Request (Entwurf) mit Bericht
                                          │
- nächste Etappe ◄── Rückmeldung ◄── Familien-Spieltest am Tisch ◄── Freigabe und Merge
+ nächste Etappe ◄── Rückmeldung ◄── Familien-Spieltest am Tisch ◄── Merge und Pages (DoD 0–9 + CI grün)
 ```
 
 Start: in einer Claude-Code-Sitzung mit diesem Repository `/etappe M2` eingeben.
@@ -52,7 +52,10 @@ Eine Etappe ist fertig, wenn:
 7. Konzept, README und Etappen-Doku nachgeführt sind;
 8. die KI-Testspielerin die ganze App frisch durchgespielt hat, ohne blockierende Befunde;
 9. die Retro geschrieben und mindestens eine Prozessverbesserung umgesetzt ist;
-10. der Familien-Spieltest gemacht und ausgewertet ist (erst dann Merge).
+10. der Familien-Spieltest am ausgelieferten Stand gemacht und in der nächsten Etappe ausgewertet ist.
+
+Phase «schnell testbar»: Gemergt wird nach 0–9 und grüner CI, damit der Stand sofort auf GitHub Pages testbar ist.
+Wenn das Spiel reif ist und regelmässig gespielt wird, stellt die Produktverantwortung auf Merge nach Freigabe um.
 
 ## Qualitätsschranken in CI
 

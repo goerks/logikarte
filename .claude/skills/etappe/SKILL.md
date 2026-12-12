@@ -47,9 +47,14 @@ Vor dem Pull Request `docs/retros/<Mx>.md` nach `docs/retros/_vorlage.md`: Messw
 Mindestens eine konkrete Verbesserung an Rollen (`.claude/agents`), diesem Skill oder den Vorlagen gleich
 umsetzen und im Pull Request nennen. Rückmeldungen des Familien-Spieltests der letzten Etappe gehören hier hinein.
 
-## 7. Spieltest und Abschluss  (Mensch)
-Familien-Spieltest mit `docs/spieltest-vorlage.md`. Rückmeldung wird als Befund in die nächste Etappe
-übernommen. Gemergt wird erst nach Freigabe durch den Menschen.
+## 7. Ausliefern, Spieltest und Abschluss
+Phase «schnell testbar» (gilt, bis die Produktverantwortung umstellt): Ist die Definition of Done 0–9 erfüllt
+und die CI des Pull Requests grün (auch WebKit), merget die Projektleitung selbst nach `main`
+(Fast-Forward-Push, Pull Request danach als gemergt markiert) und prüft, dass GitHub Pages den neuen Stand zeigt.
+Dann sagt sie dem Menschen, was unter https://goerks.github.io/logikarte/ zu testen ist.
+Familien-Spieltest mit `docs/spieltest-vorlage.md` danach am ausgelieferten Stand; die Rückmeldung wird als
+Befund in die nächste Etappe übernommen. Rote CI oder offene «blockiert»-Befunde: kein Merge.
+Später (wenn das Kind regelmässig spielt): Merge erst nach Freigabe durch den Menschen, eigene Vorschau.
 
 ## Teilschritte statt Grossbaustelle
 Grosse Etappen in Funktionsschritte teilen (z.B. M2: Code-System → Druckblätter → Druckansicht → Tests).
