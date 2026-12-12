@@ -261,6 +261,8 @@ button.pick.target, .go.target { position: relative; }
   .target, .finger, .showturn-left .turnhint circle, .showturn-right .turnhint circle, .donepip .mood.win, .cheerpip .mood.win { animation: none; }
 }
 
+.stand { text-align: center; font-size: 12px; color: #8a8270; margin: 8px 0 16px; }
+
 @media (max-width: 900px), (orientation: portrait) {
   .board { max-height: 38vh; max-height: 38dvh; }
   /* Hochformat: Leiste und Kartenknöpfe nebeneinander, damit «Los» ohne Scrollen sichtbar bleibt */

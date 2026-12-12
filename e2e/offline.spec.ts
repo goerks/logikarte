@@ -35,3 +35,16 @@ test('Manifest und Symbole für die Installation sind vorhanden', async ({ page,
   for (const icon of manifest.icons) expect((await request.get(new URL(icon.src, page.url()).toString())).ok()).toBe(true);
   expect((await request.get(new URL('apple-touch-icon.png', page.url()).toString())).ok()).toBe(true);
 });
+
+test('neue Version wird sofort übernommen (Service Worker wartet nicht)', async ({ request }) => {
+  // Ohne skipWaiting bliebe auf dem iPad die alte Version stehen, bis alle Fenster der App zu sind.
+  const sw = await (await request.get('sw.js')).text();
+  expect(sw).toContain('skipWaiting()');
+  expect(sw).toContain('clientsClaim()');
+});
+
+test('Weltkarte zeigt den Stand der Version', async ({ page }) => {
+  await ohneEinfuehrung(page);
+  await page.goto('./');
+  await expect(page.getByText(/^Stand \d{1,2}\.\d{1,2}\.\d{4} · \w+$/)).toBeVisible();
+});

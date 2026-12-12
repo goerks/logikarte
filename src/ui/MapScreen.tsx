@@ -44,6 +44,7 @@ export function MapScreen({ levels, progress, onOpen, onPrint, onPhoto, onGuide 
           })}
         </ol>
       </section>
+      <p class="stand">Stand {__STAND__}</p>
     </div>
   );
 }
