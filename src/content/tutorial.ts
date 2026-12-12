@@ -53,7 +53,7 @@ export const INTRO_BASICS: Intro = {
         id: 't-01', title: 'Zwei Schritte',
         story: 'Pip steht zwei Felder vor dem Stern.',
         grid: ['....', 'S.G.', '....'],
-        dir: 'E', cards: ['move'], maxCards: 5, best: 2, solution: 'FF'
+        dir: 'E', cards: ['move'], maxCards: 5, supply: { move: 3 }, best: 2, solution: 'FF'
       },
       winTitle: 'Super!', winText: 'So einfach ist das.'
     },
@@ -62,7 +62,7 @@ export const INTRO_BASICS: Intro = {
         id: 't-02', title: 'Nach links',
         story: 'Pip muss nach links abbiegen.',
         grid: ['.G..', 'S...', '....'],
-        dir: 'E', cards: ['move', 'turnL', 'turnR'], maxCards: 5, best: 3, solution: 'FLF'
+        dir: 'E', cards: ['move', 'turnL', 'turnR'], maxCards: 5, supply: { move: 3, turnL: 2, turnR: 2 }, best: 3, solution: 'FLF'
       },
       notes: { 0: 'Pip muss abbiegen.', 1: LEFT },
       winTitle: 'Toll!', winText: 'Pip ist nach links abgebogen.'
@@ -72,7 +72,7 @@ export const INTRO_BASICS: Intro = {
         id: 't-03', title: 'Nach rechts',
         story: 'Pip muss nach rechts abbiegen.',
         grid: ['....', 'S...', '.G..'],
-        dir: 'E', cards: ['move', 'turnL', 'turnR'], maxCards: 5, best: 3, solution: 'FRF'
+        dir: 'E', cards: ['move', 'turnL', 'turnR'], maxCards: 5, supply: { move: 3, turnL: 2, turnR: 2 }, best: 3, solution: 'FRF'
       },
       notes: { 0: 'Jetzt geht es auf die andere Seite.', 1: RIGHT },
       winTitle: 'Prima!', winText: 'Jetzt kennst du links und rechts.'
@@ -97,7 +97,7 @@ export const INTRO_JUMP: Intro = {
         id: 't-j1', title: 'Hopp!',
         story: 'Ein Stein liegt vor dem Stern. Pip hüpft darüber.',
         grid: ['....', 'S.#G', '....'],
-        dir: 'E', cards: ['move', 'jump'], maxCards: 5, best: 2, solution: 'FJ'
+        dir: 'E', cards: ['move', 'jump'], maxCards: 5, supply: { move: 3, jump: 2 }, best: 2, solution: 'FJ'
       },
       notes: { 0: 'Pip ist noch zu weit weg. Erst ein Schritt vor.', 1: 'Jetzt liegt der Stein direkt vor Pip. Nimm die Hüpf-Karte.' },
       winTitle: 'Super!', winText: 'Pip ist über den Stein gehüpft.'

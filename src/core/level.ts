@@ -1,3 +1,4 @@
+import { checkSupply, type Supply } from './supply';
 import { key, type CardKind, type Dir, type Pos } from './types';
 
 /**
@@ -13,6 +14,12 @@ export interface LevelDef {
   dir: 'E' | 'S' | 'W' | 'N';
   cards: CardKind[];
   maxCards: number;
+  /**
+   * Kartenvorrat (M3e): höchstens so viele Karten dieser Art, z.B. `{ move: 5, jump: 1 }`.
+   * Nur für Arten aus `cards`, ganze Zahlen ab 1. Fehlt eine Art (oder der ganze Vorrat), ist sie unbegrenzt
+   * bis `maxCards`. Der Löser rechnet mit dem Vorrat; `best` ist der Löserwert unter dem Vorrat.
+   */
+  supply?: Supply;
   /** Kleinste mögliche Anzahl Karten (wird im Test nachgerechnet). */
   best: number;
   /** Eine Beispiellösung als Kartencode, z.B. "FFLF". */
@@ -56,6 +63,7 @@ export function parseLevel(def: LevelDef): Level {
     });
   });
   if (!start || !goal) throw new Error(`${def.id}: Start oder Ziel fehlt`);
+  checkSupply(def);
   return { def, w, h, rocks, water, start, goal, items, dir: DIRS[def.dir] };
 }
 

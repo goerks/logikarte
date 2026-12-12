@@ -8,6 +8,7 @@ import { levelId, parseLevelId } from './codes';
 import { free, inside, parseLevel } from './level';
 import { simulate } from './interpreter';
 import { minCards } from './solver';
+import { countCards, overSupply, supplyOf } from './supply';
 import type { Program } from './types';
 
 const lvl = (grid: string[], dir: 'E' | 'S' | 'W' | 'N' = 'E') =>
@@ -27,7 +28,40 @@ describe('Inhalte aller Welten und Übungen der Einführungen', () => {
     it(`${def.id}: Lösung nutzt nur erlaubte Karten`, () => {
       for (const c of fromCode(def.solution)) expect(def.cards).toContain(c);
     });
+    it(`${def.id}: hat einen Vorrat für jede erlaubte Karte, die Bestlösung passt hinein (M3e)`, () => {
+      expect(def.supply).toBeDefined();
+      for (const k of def.cards) expect(def.supply?.[k]).toBeDefined();
+      const sup = supplyOf(def);
+      const used = countCards(fromCode(def.solution));
+      for (const k of def.cards) expect(sup[k]).toBeGreaterThanOrEqual(used[k]);
+      expect(overSupply(def, fromCode(def.solution))).toEqual([]);
+    });
   }
+});
+
+describe('Kartenvorrat ändert keinen Bestwert (Sterne bleiben gültig, M3e)', () => {
+  // Bestwerte vor M3e, fest eingetragen. Ändert sich einer, verlieren Kinder Sterne.
+  const BEST_BEFORE: Record<string, number> = {
+    'w1-01': 3, 'w1-02': 6, 'w1-03': 8, 'w1-04': 6, 'w1-05': 10,
+    'w2-01': 3, 'w2-02': 4, 'w2-03': 6, 'w2-04': 7, 'w2-05': 9,
+    't-01': 2, 't-02': 3, 't-03': 3, 't-j1': 2
+  };
+  it('alle Rätsel und Übungen sind erfasst', () => {
+    expect(Object.keys(BEST_BEFORE).sort()).toEqual([...ALL_LEVELS, ...TUTORIAL].map((d) => d.id).sort());
+  });
+  for (const def of [...ALL_LEVELS, ...TUTORIAL]) {
+    it(`${def.id}: best wie vorher, mit und ohne Vorrat`, () => {
+      const level = parseLevel(def);
+      expect(def.best).toBe(BEST_BEFORE[def.id]);
+      expect(minCards(level)).toBe(BEST_BEFORE[def.id]);
+      expect(minCards(level, 40, def.cards, null)).toBe(BEST_BEFORE[def.id]);
+    });
+  }
+  it('Welt 2 ist knapper: Hüpfen höchstens so oft, wie die Bestlösung es braucht', () => {
+    for (const def of WORLD2) {
+      expect(def.supply?.jump).toBe(countCards(fromCode(def.solution)).jump);
+    }
+  });
 });
 
 describe('Welten', () => {
@@ -68,11 +102,14 @@ describe('Welt 2 «Am Bach»', () => {
     const best = WORLD2.map((d) => d.best);
     best.slice(1).forEach((b, i) => expect(b).toBeGreaterThan(best[i]));
   });
-  it('2-5: der Umweg ohne Hüpfen passt in die Leiste (2 Sterne), ist aber länger', () => {
+  it('2-5: der Umweg ohne Hüpfen passt in die Leiste und in den Vorrat (2 Sterne), ist aber länger', () => {
     const def = WORLD2[4];
+    // minCards rechnet hier mit dem Vorrat des Rätsels (9× vor, 2× links): genau so viel braucht der Umweg.
     const without = minCards(parseLevel(def), 40, def.cards.filter((c) => c !== 'jump'));
     expect(without).toBeGreaterThan(def.best);
     expect(without).toBeLessThanOrEqual(def.maxCards);
+    // Der Vorrat an Vorwärts-Karten ist bewusst so gross: mit 8× vor ginge der Umweg nicht mehr.
+    expect(minCards(parseLevel(def), 40, def.cards.filter((c) => c !== 'jump'), { ...def.supply, move: 8 })).toBe(-1);
   });
   it('2-4: über den Apfel hüpfen lässt ihn liegen', () => {
     const l = parseLevel(WORLD2[3]);
