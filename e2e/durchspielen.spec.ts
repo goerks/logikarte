@@ -49,6 +49,8 @@ test('neues Kind: Einführung, dann alle Welten komplett mit bester Lösung', as
 });
 
 test('Ende einer Welt: «Welt N geschafft!» nur bei ganzer Welt; «Weiter» führt in die nächste Welt; «alle Rätsel» nur, wenn alle gelöst sind', async ({ page }) => {
+  // spielt vier ganze Rätsel mit Animation durch; WebKit braucht dafür mehr als die üblichen 30 s
+  test.setTimeout(90_000);
   await frisch(page);
   const setze = (ids: string[]) => page.evaluate((ids) => localStorage.setItem('logikarte.progress.v1', JSON.stringify(Object.fromEntries(ids.map((id) => [id, 3])))), ids);
   const loese = async (id: string, code: string) => {
