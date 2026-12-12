@@ -12,6 +12,7 @@ Wünsche und Ideen, die noch keiner Etappe fest zugeteilt sind. Beim Spezifizier
 | B6 | Leerraum auf der Weltkarte im Hochformat (F6) | M4 | Prüfung M2 |
 | B7 | Spielfeld in der Foto-Bestätigung zeigen, damit das Kind prüfen kann, ob die Karten zum Weg passen | M4/M5 | Testspielerin M3 |
 | B8 | Echte Fotos der Familie in den Korpus (Glanz, Knicke, Schatten), Laufzeit auf dem iPad messen | nach erstem Druck | Review M3 |
+| B9 | Einführung: Seite «Am Tisch» mit echten Papierkarten anschaulicher; bei Fehlern die Karte markieren, an der Pip falsch abgebogen ist (nicht nur die, an der er anstösst) | M4/M5 | Testspielerin M3b |
 
 ## So kommen die Sterne heute zusammen
 

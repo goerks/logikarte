@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TUTORIAL } from '../content/tutorial';
+import { INTRO_BASICS, TUTORIAL } from '../content/tutorial';
 import { WORLD1 } from '../content/world1';
 import { cardsToProgram, fromCode } from './cards';
 import { parseLevelId } from './codes';
@@ -29,6 +29,21 @@ describe('Inhalte Welt 1 und Übungen der Einführung', () => {
 });
 
 describe('Übungen der Einführung', () => {
+  it('Zusatzsätze gehören zu einem Schritt der Lösung; beim Abbiegen passt die Farbe', () => {
+    for (const ex of INTRO_BASICS.exercises) {
+      const steps = fromCode(ex.level.solution);
+      for (const [i, note] of Object.entries(ex.notes ?? {})) {
+        expect(Number(i)).toBeLessThan(steps.length);
+        if (steps[Number(i)] === 'turnL') expect(note).toMatch(/orange/);
+        if (steps[Number(i)] === 'turnR') expect(note).toMatch(/violett/);
+      }
+    }
+  });
+  it('übt links und rechts', () => {
+    const all = INTRO_BASICS.exercises.flatMap((e) => fromCode(e.level.solution));
+    expect(all).toContain('turnL');
+    expect(all).toContain('turnR');
+  });
   it('liegen ausserhalb der Welten: eigene IDs, kein Rätselcode', () => {
     for (const def of TUTORIAL) {
       expect(def.id).toMatch(/^t-\d\d$/);

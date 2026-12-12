@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'preact/hooks';
-import { TUTORIAL } from '../content/tutorial';
+import type { Intro, IntroArt } from '../content/tutorial';
+import { fromCode } from '../core/cards';
 import { parseLevel } from '../core/level';
+import { saveIntroStep } from '../store/intro';
 import type { CardKind } from '../core/types';
 import { BoardArt } from './Board';
 import { Card, ICON } from './Card';
-import { Finger } from './Finger';
 import { IconBack, IconPlay, IconSpeak } from './icons';
-import { type Guide, LevelScreen } from './LevelScreen';
+import { LevelScreen } from './LevelScreen';
 import { Pip } from './Pip';
 import { canSpeak, speak } from './speak';
 
@@ -29,11 +30,15 @@ function ArtCards() {
   return <div class="art cards4" aria-hidden="true">{KINDS.map((k) => <span key={k} class="bigcard"><Card kind={k} /></span>)}</div>;
 }
 
-/** Bild 3: Leiste mit zwei Karten, daneben «Los» mit dem Finger. */
+/** Bild 3: eine Karte wandert in die Leiste, darunter «Los». Gerahmt und flach, damit es als Bild erkennbar ist (kein Finger). */
 function ArtBar() {
   const shown: (CardKind | undefined)[] = ['move', 'move', undefined, undefined, undefined];
   return (
     <div class="art barart" aria-hidden="true">
+      <div class="dropin">
+        <span class="minicard"><Card kind="move" label={false} /></span>
+        <svg viewBox="0 0 60 44" class="droparrow"><path d="M8 6c26 0 40 10 44 30m-10-6 10 8 6-11" fill="none" stroke="#5a5677" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </div>
       <div class="prog mock">
         <ol>
           {shown.map((c, i) => (
@@ -41,7 +46,7 @@ function ArtBar() {
           ))}
         </ol>
       </div>
-      <span class="go fake"><IconPlay /> Los<Finger /></span>
+      <span class="fakego"><IconPlay /> Los</span>
     </div>
   );
 }
@@ -93,52 +98,47 @@ function ArtDone() {
   );
 }
 
-const PAGES = [
-  { title: 'Pip', text: 'Das ist Pip, der Igel. Pip will zum Stern.', Art: ArtPip },
-  { title: 'Die Karten', text: 'Pip läuft nur, wenn du ihm Karten gibst.', Art: ArtCards },
-  { title: 'Leiste und Los', text: 'Lege Karten in die Leiste. Dann tippe auf Los.', Art: ArtBar },
-  { title: 'Am Tisch', text: 'Am Tisch geht das auch: Karten aufs Blatt legen und mit Foto zeigen.', Art: ArtTable }
-];
+const ART: Record<IntroArt, () => preact.JSX.Element> = { pip: ArtPip, cards: ArtCards, bar: ArtBar, table: ArtTable };
 
-/** Geführte Übungen: erwartete Karten und Jubel. */
-const GUIDES: Omit<Guide, 'onSkip'>[] = [
-  { steps: ['move', 'move'], winTitle: 'Super!', winText: 'So einfach ist das.' },
-  {
-    steps: ['move', 'turnL', 'move'],
-    notes: { 0: 'Pip muss abbiegen.', 1: 'Links und rechts sind aus Pips Sicht. Schau auf den orangen Punkt: Dort ist links.' },
-    winTitle: 'Toll!', winText: 'Pip ist abgebogen. Du weisst jetzt, wo links ist.'
-  }
-];
-
-const STEPS = PAGES.length + GUIDES.length + 1;
+interface Props {
+  intro: Intro;
+  /** Schritt beim Öffnen (z.B. nach Neuladen aus der Sitzung). */
+  start?: number;
+  onDone(): void;
+}
 
 /**
- * Einführung beim ersten Start (und über «Anleitung» auf der Weltkarte):
- * vier Bilderseiten, zwei geführte Übungen, Abschluss. Jederzeit «Überspringen».
+ * Einführung (beim ersten Start und über «Anleitung» auf der Weltkarte):
+ * Bilderseiten, geführte Übungen, Abschluss. Jederzeit «Überspringen». Inhalt kommt als Daten (src/content/tutorial.ts).
  */
-export function IntroScreen({ onDone }: { onDone(): void }) {
-  const levels = useMemo(() => TUTORIAL.map(parseLevel), []);
-  const [step, setStep] = useState(0);
-  const next = () => setStep((s) => Math.min(s + 1, STEPS - 1));
+export function IntroScreen({ intro, start = 0, onDone }: Props) {
+  const { pages, exercises } = intro;
+  const levels = useMemo(() => exercises.map((e) => parseLevel(e.level)), [intro]);
+  const total = pages.length + exercises.length + 1;
+  const [step, setStepState] = useState(() => Math.min(start, total - 1));
+  // Schritt sofort für die laufende Sitzung merken (nicht erst im Effekt): Neuladen beginnt nicht wieder bei Seite 1.
+  const setStep = (n: number) => { const to = Math.max(0, Math.min(n, total - 1)); saveIntroStep(intro.id, to); setStepState(to); };
+  const next = () => setStep(step + 1);
 
   const dots = (
-    <span class="introdots" aria-label={`Schritt ${step + 1} von ${STEPS}`}>
-      {Array.from({ length: STEPS }, (_, i) => <i key={i} class={i === step ? 'on' : i < step ? 'done' : ''} />)}
+    <span class="introdots" aria-label={`Schritt ${step + 1} von ${total}`}>
+      {Array.from({ length: total }, (_, i) => <i key={i} class={i === step ? 'on' : i < step ? 'done' : ''} />)}
     </span>
   );
 
-  if (step >= PAGES.length && step < PAGES.length + GUIDES.length) {
-    const n = step - PAGES.length;
+  if (step >= pages.length && step < pages.length + exercises.length) {
+    const n = step - pages.length, ex = exercises[n];
     return (
-      <LevelScreen key={n} level={levels[n]} index={n} total={GUIDES.length} best={0}
-        guide={{ ...GUIDES[n], onSkip: onDone }} onBack={onDone} onWin={() => {}} onNext={next} />
+      <LevelScreen key={n} level={levels[n]} index={n} total={exercises.length} best={0}
+        guide={{ steps: fromCode(ex.level.solution), notes: ex.notes, winTitle: ex.winTitle, winText: ex.winText, onSkip: onDone }}
+        onBack={onDone} onWin={() => {}} onNext={next} />
     );
   }
 
-  const done = step === STEPS - 1;
-  const page = PAGES[step];
-  const text = done ? 'Jetzt kannst du es alleine!' : page.text;
-  const Art = done ? ArtDone : page.Art;
+  const done = step === total - 1;
+  const page = pages[step];
+  const text = done ? intro.doneText : page.text;
+  const Art = done ? ArtDone : ART[page.art];
   return (
     <div class="intro">
       <header class="bar">

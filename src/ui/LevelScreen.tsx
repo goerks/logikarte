@@ -157,7 +157,8 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
   // Klasse für Knöpfe: geführt leuchtet das Ziel, alles andere ist gedämpft (aber bedienbar).
   const mark = (is: boolean) => (guide ? (is ? ' target' : ' dim') : '');
   const isCard = (k: CardKind) => target?.t === 'card' && target.k === k;
-  const showLeft = target?.t === 'card' && (target.k === 'turnL' || target.k === 'turnR');
+  // Beim Abbiegen leuchtet der passende Punkt neben Pip: orange für links, violett für rechts.
+  const turnHint = target?.t === 'card' ? ({ turnL: ' showturn-left', turnR: ' showturn-right' } as Partial<Record<CardKind, string>>)[target.k] ?? '' : '';
 
   const slots = Array.from({ length: def.maxCards }, (_, i) => cards[i]);
   const running = phase === 'running';
@@ -175,7 +176,7 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
       </header>
 
       <div class="stage">
-        <div class={`boardwrap${showLeft ? ' showturn' : ''}`}>
+        <div class={`boardwrap${turnHint}`}>
           <Board level={level} pip={pip} items={items} mood={mood} />
         </div>
 
@@ -183,7 +184,8 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
           {lead
             ? (
               <div class="story bubble">
-                <p role="status">{lead.text}</p>
+                {/* Im Sieg spricht der Dialog; die Blase dahinter schweigt (keine doppelte Ansage). */}
+                <p role={phase === 'win' ? undefined : 'status'} aria-hidden={phase === 'win' ? 'true' : undefined}>{lead.text}</p>
                 {canSpeak && <button class="round soft" onClick={() => speak(lead.text)} aria-label="Vorlesen"><IconSpeak /></button>}
               </div>
             )

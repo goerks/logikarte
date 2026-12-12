@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { WORLD1 } from '../src/content/world1';
-import { puzzleCode } from '../src/core/codes';
-import { INTRO_KEY, frisch, lege, neuesGeraet } from './helfer/spiel';
+import { INTRO_BASICS } from '../src/content/tutorial';
+import { INTRO_KEY, einfuehrungDurch, frisch, lege, neuesGeraet } from './helfer/spiel';
 
 /**
  * Prüfung M3b (Rollen review und qualitaet-test): Ergänzungen zu e2e/einfuehrung.spec.ts.
@@ -23,7 +23,7 @@ test.afterEach(() => { expect(fehler, 'JavaScript-Fehler').toEqual([]); });
 
 async function bisZurUebung(page: Page) {
   for (let i = 0; i < 4; i++) await knopf(page, 'Weiter').click();
-  await expect(page.getByText('Übung 1 von 2')).toBeVisible();
+  await expect(page.getByText(`Übung 1 von ${INTRO_BASICS.exercises.length}`)).toBeVisible();
 }
 
 test.describe('Erststart-Logik', () => {
@@ -42,6 +42,11 @@ test.describe('Erststart-Logik', () => {
     await page.goto('./');
     await page.evaluate(() => history.replaceState(null, '', location.pathname));
     await page.reload();
+    // gleiche Sitzung (App lief im Hintergrund): weiter bei der Übung (Korrektur T2)
+    await expect(page.getByText(`Übung 1 von ${INTRO_BASICS.exercises.length}`)).toBeVisible();
+    // neue Sitzung (App wirklich neu gestartet): wieder von vorne
+    await page.evaluate(() => { sessionStorage.clear(); history.replaceState(null, '', location.pathname); });
+    await page.reload();
     await expect(page.getByText(SEITE1)).toBeVisible();
   });
 
@@ -59,15 +64,14 @@ test.describe('Erststart-Logik', () => {
     expect(await merker(page)).toBeNull(); // Fortschritt allein genügt (K2)
   });
 
-  test('Browser-Zurück nach «Überspringen» (Befund): landet wieder in der Einführung', async ({ page }) => {
+  test('Browser-Zurück nach «Überspringen» führt nicht wieder in die Einführung', async ({ page }) => {
     await neuesGeraet(page);
     await knopf(page, 'Überspringen').click();
     await expect(weltkarte(page)).toBeVisible();
-    await page.goBack();
-    // Dokumentiert das heutige Verhalten: #anleitung liegt noch im Verlauf. Siehe Befund in docs/etappen/M3b-pruefung.md.
-    await expect(page.getByText(SEITE1)).toBeVisible();
-    await knopf(page, 'Überspringen').click();
-    await expect(weltkarte(page)).toBeVisible();
+    await expect(page).not.toHaveURL(/#anleitung/);
+    // #anleitung wurde ersetzt, nicht neu in den Verlauf gelegt (Befund 1 behoben)
+    await page.goBack().catch(() => {});
+    await expect(page.getByText(SEITE1)).toHaveCount(0);
   });
 
   test('Browser-Zurück aus der Einführung (über «Anleitung») führt zur Weltkarte, Fortschritt bleibt', async ({ page }) => {
@@ -86,7 +90,7 @@ test.describe('Erststart-Logik', () => {
 test.describe('Übungen bleiben ausserhalb der Welten (K6)', () => {
   test('#t-01 und #t-02 öffnen keine Übung, sondern die Weltkarte; #foto/t-01 öffnet den Sucher ohne Rätsel', async ({ page }) => {
     await frisch(page);
-    for (const id of ['t-01', 't-02']) {
+    for (const id of INTRO_BASICS.exercises.map((e) => e.level.id)) {
       await page.goto(`./#${id}`);
       await expect(weltkarte(page)).toBeVisible();
       await expect(page.getByText('Übung', { exact: false })).toHaveCount(0);
@@ -100,14 +104,7 @@ test.describe('Übungen bleiben ausserhalb der Welten (K6)', () => {
     const vorher = JSON.stringify({ 'w1-01': 2 });
     await page.evaluate((v) => localStorage.setItem('logikarte.progress.v1', v), vorher);
     await page.goto('./#anleitung');
-    await bisZurUebung(page);
-    await lege(page, 'FF');
-    await knopf(page, 'Los').click();
-    await page.getByRole('dialog').getByRole('button', { name: /Weiter/ }).click({ timeout: 8000 });
-    await lege(page, 'FLF');
-    await knopf(page, 'Los').click();
-    await page.getByRole('dialog').getByRole('button', { name: /Weiter/ }).click({ timeout: 8000 });
-    await knopf(page, 'Zur Weltkarte').click();
+    await einfuehrungDurch(page);
     expect(await page.evaluate(() => localStorage.getItem('logikarte.progress.v1'))).toBe(vorher);
   });
 });
@@ -221,37 +218,15 @@ test('Screenshots aller Einführungs-Bildschirme', async ({ page }, info) => {
   await knopf(page, 'Los').click();
   await expect(page.getByRole('dialog')).toBeVisible({ timeout: 8000 });
   await page.getByRole('dialog').getByRole('button', { name: /Weiter/ }).click();
+  await lege(page, 'F');
+  await bild('uebung3-rechts');
+  await lege(page, 'RF');
+  await knopf(page, 'Los').click();
+  await expect(page.getByRole('dialog')).toBeVisible({ timeout: 8000 });
+  await page.getByRole('dialog').getByRole('button', { name: /Weiter/ }).click();
   await bild('abschluss');
   await knopf(page, 'Zur Weltkarte').click();
   await bild('weltkarte');
 });
 
-/**
- * Ebene 5 des Testkonzepts («vom ersten Öffnen bis zum letzten Stern»): durchspielen.spec.ts startet seit M3b
- * mit gesetztem Merker und überspringt so den echten Erststart. Hier der vollständige Weg eines neuen Kindes.
- */
-test('neues Kind: Einführung ganz durchlaufen, danach Welt 1 komplett mit bester Lösung', async ({ page }) => {
-  test.setTimeout(150_000);
-  await neuesGeraet(page);
-  await bisZurUebung(page);
-  await lege(page, 'FF');
-  await knopf(page, 'Los').click();
-  await page.getByRole('dialog').getByRole('button', { name: /Weiter/ }).click({ timeout: 8000 });
-  await lege(page, 'FLF');
-  await knopf(page, 'Los').click();
-  await page.getByRole('dialog').getByRole('button', { name: /Weiter/ }).click({ timeout: 8000 });
-  await knopf(page, 'Zur Weltkarte').click();
-  for (const def of WORLD1) {
-    const node = page.getByRole('button', { name: new RegExp(`^Rätsel ${puzzleCode(def.id)}:`) });
-    await expect(node).toHaveAccessibleName(/als Nächstes$/);
-    await node.click();
-    await lege(page, def.solution);
-    await knopf(page, 'Los').click();
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByLabel('3 von 3 Sternen')).toBeVisible({ timeout: def.solution.length * 900 + 3000 });
-    await page.getByRole('button', { name: 'Weltkarte ansehen' }).click();
-  }
-  await expect(page.getByText(`${WORLD1.length * 3} von ${WORLD1.length * 3} Sternen`)).toBeVisible();
-  await page.reload();
-  await expect(weltkarte(page)).toBeVisible();
-});
+// Der vollständige Weg eines neuen Kindes (Einführung + Welt 1) steht seit der Korrektur in e2e/durchspielen.spec.ts.

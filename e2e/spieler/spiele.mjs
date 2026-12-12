@@ -12,11 +12,13 @@
  *   schaue             Bildschirmfoto speichern und beschreiben
  *
  * Fortschritt (Sterne) bleibt in <ordner>/speicher.json zwischen Aufrufen erhalten, wie auf einem echten iPad.
+ * Der Sitzungsspeicher (z.B. Schritt in der Einführung) bleibt in <ordner>/sitzung.json erhalten, wie bei einer
+ * App, die im Hintergrund weiterläuft. Mit --neu ist beides weg: ein wirklich frisches Gerät.
  * Gelegte Karten nicht: Einen Versuch immer in einem Aufruf machen. Die App muss laufen:
  *   npm run build && npx vite preview --port 4173   (Adresse änderbar mit LOGIKARTE_URL)
  */
 import { chromium, devices } from '@playwright/test';
-import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const args = process.argv.slice(2);
@@ -30,6 +32,7 @@ const url = process.env.LOGIKARTE_URL ?? 'http://localhost:4173/logikarte/';
 if (neu && existsSync(dir)) rmSync(dir, { recursive: true });
 mkdirSync(dir, { recursive: true });
 const store = join(dir, 'speicher.json');
+const session = join(dir, 'sitzung.json');
 let shot = readdirSync(dir).filter((f) => f.endsWith('.png')).length;
 
 const browser = await chromium.launch();
@@ -37,6 +40,15 @@ const context = await browser.newContext({
   ...devices[hoch ? 'iPad Pro 11' : 'iPad Pro 11 landscape'],
   storageState: existsSync(store) ? store : undefined
 });
+// Sitzungsspeicher einmal pro Tab zurückholen (nicht bei jedem Neuladen, sonst gingen Änderungen verloren)
+const saved = existsSync(session) ? JSON.parse(readFileSync(session, 'utf8')) : {};
+await context.addInitScript((items) => {
+  try {
+    if (sessionStorage.getItem('spieler.geladen')) return;
+    for (const [k, v] of Object.entries(items)) sessionStorage.setItem(k, v);
+    sessionStorage.setItem('spieler.geladen', '1');
+  } catch { /* ohne Speicher */ }
+}, saved);
 const page = await context.newPage();
 const log = (s) => process.stdout.write(s + '\n');
 
@@ -84,5 +96,7 @@ try {
   await beschreibe();
 } finally {
   await context.storageState({ path: store });
+  const items = await page.evaluate(() => Object.fromEntries(Object.entries(sessionStorage).filter(([k]) => k !== 'spieler.geladen'))).catch(() => ({}));
+  writeFileSync(session, JSON.stringify(items));
   await browser.close();
 }

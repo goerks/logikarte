@@ -1,15 +1,18 @@
 import { expect, test } from '@playwright/test';
 import { WORLD1 } from '../src/content/world1';
 import { puzzleCode } from '../src/core/codes';
-import { frisch, lege } from './helfer/spiel';
+import { INTRO_BASICS } from '../src/content/tutorial';
+import { einfuehrungDurch, frisch, lege, neuesGeraet } from './helfer/spiel';
 
 /**
- * Ein neues Kind spielt Welt 1 vom ersten Öffnen bis zum letzten Stern durch,
- * nur über die Weltkarte und die Knöpfe, die es auch sieht.
+ * Ein neues Kind spielt vom ersten Öffnen bis zum letzten Stern: zuerst die Einführung (Erststart, M3b),
+ * dann Welt 1, nur über die Weltkarte und die Knöpfe, die es auch sieht.
  */
-test('Welt 1 komplett durchspielen mit bester Lösung', async ({ page }) => {
-  test.setTimeout(120_000);
-  await frisch(page);
+test('neues Kind: Einführung, dann Welt 1 komplett mit bester Lösung', async ({ page }) => {
+  test.setTimeout(150_000);
+  await neuesGeraet(page);
+  await expect(page.getByText(INTRO_BASICS.pages[0].text)).toBeVisible();
+  await einfuehrungDurch(page);
   for (const [i, def] of WORLD1.entries()) {
     const code = puzzleCode(def.id);
     const node = page.getByRole('button', { name: new RegExp(`^Rätsel ${code}:`) });
@@ -24,6 +27,8 @@ test('Welt 1 komplett durchspielen mit bester Lösung', async ({ page }) => {
     await page.getByRole('button', { name: 'Weltkarte ansehen' }).click();
   }
   await expect(page.getByText(`${WORLD1.length * 3} von ${WORLD1.length * 3} Sternen`)).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Logikarte' })).toBeVisible(); // Einführung kommt nicht wieder
 });
 
 test('Fortschritt bleibt nach Neustart der App erhalten', async ({ page }) => {

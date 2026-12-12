@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { INTRO_BASICS } from '../content/tutorial';
 import { WORLD1 } from '../content/world1';
 import { parseLevel } from '../core/level';
 import { PrintScreen } from '../print/PrintScreen';
-import { introSeen, markIntroSeen } from '../store/intro';
+import { introSeen, loadIntroStep, markIntroSeen, saveIntroStep } from '../store/intro';
 import { loadProgress, saveProgress, type Progress } from '../store/progress';
 import type { CardKind } from '../core/types';
 import { FotoScreen } from './FotoScreen';
@@ -18,9 +19,10 @@ export function App() {
   const [progress, setProgress] = useState<Progress>(loadProgress);
   const [route, setRoute] = useState(() => {
     // Erster Start (kein Fortschritt, Einführung nie gesehen): Einführung statt Weltkarte.
-    // Nur beim Öffnen ohne Adresse; Direktlinks wie #w1-03 oder #foto gehen weiterhin direkt.
+    // Gilt ohne Adresse und bei unbekannter Adresse; Direktlinks wie #w1-03 oder #foto gehen weiterhin direkt.
     const h = readHash();
-    if (h === '' && !Object.keys(progress).length && !introSeen()) {
+    const known = h === 'anleitung' || h === 'drucken' || h === 'foto' || h.startsWith('foto/') || levels.some((l) => l.def.id === h);
+    if (!known && !Object.keys(progress).length && !introSeen(INTRO_BASICS.id)) {
       history.replaceState(null, '', '#anleitung');
       return 'anleitung';
     }
@@ -40,13 +42,20 @@ export function App() {
   useEffect(() => { if (incoming && route !== incoming.levelId) setIncoming(null); }, [route]);
 
   const go = (r: string) => { location.hash = r; setRoute(r); };
+  // Einführung fertig oder übersprungen: Adresse ersetzen, damit «Zurück» im Browser nicht wieder hineinführt.
+  const leaveIntro = () => {
+    markIntroSeen(INTRO_BASICS.id);
+    history.replaceState(null, '', location.pathname + location.search);
+    setRoute('');
+  };
+  const openIntro = () => { saveIntroStep(INTRO_BASICS.id, 0); go('anleitung'); };
   const win = (id: string, stars: number) => setProgress((p) => {
     const n = { ...p, [id]: Math.max(p[id] ?? 0, stars) };
     saveProgress(n);
     return n;
   });
 
-  if (route === 'anleitung') return <IntroScreen onDone={() => { markIntroSeen(); go(''); }} />;
+  if (route === 'anleitung') return <IntroScreen intro={INTRO_BASICS} start={loadIntroStep(INTRO_BASICS.id)} onDone={leaveIntro} />;
   if (route === 'drucken') return <PrintScreen levels={levels} onBack={() => go('')} />;
   if (route === 'foto' || route.startsWith('foto/')) {
     const from = levels.find((l) => l.def.id === route.slice(5));
@@ -56,7 +65,7 @@ export function App() {
     );
   }
   const idx = levels.findIndex((l) => l.def.id === route);
-  if (idx < 0) return <MapScreen levels={WORLD1} progress={progress} onOpen={(i) => go(levels[i].def.id)} onPrint={() => go('drucken')} onPhoto={() => go('foto')} onGuide={() => go('anleitung')} />;
+  if (idx < 0) return <MapScreen levels={WORLD1} progress={progress} onOpen={(i) => go(levels[i].def.id)} onPrint={() => go('drucken')} onPhoto={() => go('foto')} onGuide={openIntro} />;
   const level = levels[idx];
   const given = incoming?.levelId === level.def.id ? incoming.cards : undefined;
   return (

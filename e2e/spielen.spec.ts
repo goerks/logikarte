@@ -28,6 +28,18 @@ test('Rätsel 1 lösen gibt 3 Sterne und schaltet Rätsel 2 frei', async ({ page
   await expect(page.getByText('3 von 15 Sternen')).toBeVisible();
 });
 
+test('Sterne im Rätselkopf sind nach dem Lösen sichtbar gelb (nicht gelb auf gelb)', async ({ page }) => {
+  await page.getByRole('button', { name: /Rätsel 1-1:/ }).click();
+  await lege(page, 'FFF');
+  await page.getByRole('button', { name: 'Los' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible({ timeout: 8000 });
+  const kopf = page.locator('header.bar').getByLabel('3 von 3 Sternen');
+  await expect(kopf).toBeVisible();
+  const [stern, hinten] = await kopf.evaluate((e) => [getComputedStyle(e.querySelector('.star.on path')!).fill, getComputedStyle(e).backgroundColor]);
+  expect(hinten).toBe('rgb(255, 255, 255)');
+  expect(stern).not.toBe(hinten);
+});
+
 test('Gegen einen Stein: verantwortliche Karte wird genannt und markiert', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('logikarte.progress.v1', JSON.stringify({ 'w1-01': 3, 'w1-02': 3 })));
   await page.reload();
