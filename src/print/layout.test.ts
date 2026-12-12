@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WORLD1 } from '../content/world1';
+import { ALL_LEVELS } from '../content/worlds';
 import { CARD, CARD_GRID, CARD_INSET, CARD_SHEET, CORNER, LEVEL_MARKER, MAX_SLOTS, PAGE, SLOT, TASK_CARD, TASK_MARKER, cornerCenters, layBoardLayout, puzzleLayout, taskCardSlots, type Rect } from './layout';
 
 const overlap = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -24,7 +24,7 @@ describe('Druck-Layout', () => {
     expect((CARD.w - 2 * CARD_INSET - CARD.marker) / 2).toBeGreaterThanOrEqual(cell);
   });
 
-  for (const def of WORLD1) {
+  for (const def of ALL_LEVELS) {
     it(`${def.id}: alle Teile liegen auf dem Blatt und überdecken sich nicht`, () => {
       expect(def.maxCards).toBeLessThanOrEqual(MAX_SLOTS);
       const L = puzzleLayout(def);

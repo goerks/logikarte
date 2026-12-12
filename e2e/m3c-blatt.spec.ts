@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { WORLD1 } from '../src/content/world1';
+import { ALL_LEVELS } from '../src/content/worlds';
+import { puzzleCode } from '../src/core/codes';
 import { CARD, CARD_INSET, PAGE, SLOT, TASK_CARD, taskCardSlots } from '../src/print/layout';
 import { MM, blattMass, istA4Hoch, pdfSeiten as seitenAusPdf } from './helfer/druck';
 import { ohneEinfuehrung } from './helfer/spiel';
@@ -99,10 +100,10 @@ test.describe('C: A4 hoch, Blatt gedreht, alles im Sicherheitsrand, eine PDF-Sei
   test('Aufgabenbogen mit 1 bis alle Aufgabenkarten', async ({ page }) => {
     await oeffne(page);
     await page.getByRole('button', { name: 'Keine', exact: true }).click();
-    // 1 … WORLD1.length Karten (6 pro Blatt; mehr Rätsel gibt es noch nicht)
-    for (let n = 1; n <= Math.min(WORLD1.length, TASK_CARD.cols * TASK_CARD.rows); n++) {
+    // 1 … 6 Karten (volles Blatt, ab Welt 2 möglich): Aufgaben der Reihe nach über alle Welten
+    for (let n = 1; n <= Math.min(ALL_LEVELS.length, TASK_CARD.cols * TASK_CARD.rows); n++) {
       await page.emulateMedia({ media: 'screen' });
-      await page.getByRole('button', { name: new RegExp(`^Aufgabe 1-${n} `) }).click();
+      await page.getByRole('button', { name: new RegExp(`^Aufgabe ${puzzleCode(ALL_LEVELS[n - 1].id)} `) }).click();
       await drucke(page, 'Aufgabenbogen drucken');
       await expect(page.locator('.printroot .taskcard')).toHaveCount(n);
       imRand(await boxen(page));
@@ -123,7 +124,7 @@ test.describe('C: A4 hoch, Blatt gedreht, alles im Sicherheitsrand, eine PDF-Sei
   test('Alles drucken: Aufgabenbogen, Legeblatt, Kartenbogen', async ({ page }) => {
     await oeffne(page);
     await drucke(page, 'Alles drucken');
-    const n = Math.ceil(WORLD1.length / 6) + 2;
+    const n = Math.ceil(ALL_LEVELS.length / 6) + 2;
     await expect(page.locator('.printroot .page')).toHaveCount(n);
     imRand(await boxen(page));
     await pdfSeiten(page, n);
@@ -132,9 +133,9 @@ test.describe('C: A4 hoch, Blatt gedreht, alles im Sicherheitsrand, eine PDF-Sei
   test('altes Rätselblatt (#drucken/alt)', async ({ page }) => {
     await oeffne(page, './#drucken/alt');
     await drucke(page, 'Alles drucken');
-    await expect(page.locator('.printroot .page')).toHaveCount(1 + WORLD1.length);
+    await expect(page.locator('.printroot .page')).toHaveCount(1 + ALL_LEVELS.length);
     imRand(await boxen(page));
-    await pdfSeiten(page, 1 + WORLD1.length);
+    await pdfSeiten(page, 1 + ALL_LEVELS.length);
   });
 });
 

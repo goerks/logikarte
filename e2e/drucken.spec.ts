@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { WORLD1 } from '../src/content/world1';
+import { ALL_LEVELS } from '../src/content/worlds';
 import { CARD_MARKER } from '../src/core/codes';
 import { CARD_SHEET } from '../src/print/layout';
 import { istA4Hoch, pdfSeiten } from './helfer/druck';
 import { ohneEinfuehrung } from './helfer/spiel';
 
 const MM = 96 / 25.4; // CSS-Pixel pro Millimeter
-const AUFGABENBOGEN = Math.ceil(WORLD1.length / 6);
+const AUFGABENBOGEN = Math.ceil(ALL_LEVELS.length / 6);
 
 test.describe('Druckmaterial', () => {
   test.beforeEach(async ({ page }) => {
@@ -22,7 +23,7 @@ test.describe('Druckmaterial', () => {
     await expect(page.locator('[data-doc^="aufgaben-"]')).toHaveCount(AUFGABENBOGEN);
     await expect(page.locator('[data-doc="legeblatt"] svg.sheet')).toBeVisible();
     await expect(page.locator('[data-doc="karten"] svg.sheet')).toBeVisible();
-    for (const def of WORLD1) {
+    for (const def of ALL_LEVELS) {
       await expect(page.locator(`[data-doc="${def.id}"]`)).toHaveCount(0);
       await expect(page.locator(`[data-doc^="aufgaben-"] .taskcard[data-task="${def.id}"]`)).toHaveCount(1);
     }

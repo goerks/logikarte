@@ -1,6 +1,13 @@
 import type { CardKind } from '../core/types';
 
-export const CARD_LABEL: Record<CardKind, string> = { move: 'vor', turnL: 'links', turnR: 'rechts', pick: 'Apfel', jump: 'hüpfen' /* M3d-Platzhalter (Kern): App-Rolle ersetzt */ };
+export const CARD_LABEL: Record<CardKind, string> = { move: 'vor', turnL: 'links', turnR: 'rechts', pick: 'Apfel', jump: 'hüpfen' };
+
+/**
+ * Kartenfarben, eine Quelle für App, Einführung und Druck (gleich wie --move usw. in styles.css).
+ * Hüpfen ist laubgrün: weit weg von Blau, Orange, Violett und Rot und dunkler als Orange,
+ * damit es auch bei Farbschwäche absticht. Die Bedeutung trägt aber immer das Symbol.
+ */
+export const CARD_COLOR: Record<CardKind, string> = { move: '#118ab2', turnL: '#ff8c42', turnR: '#7b5cd6', pick: '#ef476f', jump: '#4a8f22' };
 
 export const ICON: Record<CardKind, preact.JSX.Element> = {
   move: <path d="M24 40V9M11 22 24 9l13 13" />,
@@ -12,7 +19,13 @@ export const ICON: Record<CardKind, preact.JSX.Element> = {
       <path d="M24 17c0-4 2-8 6-9" />
     </g>
   ),
-  jump: <path d="M8 38c4-22 28-22 32 0m-7-6 7 6 3-9" /> /* M3d-Platzhalter (Kern): App-Rolle ersetzt */
+  // Hüpfen: Bogenpfeil über ein Hindernis (kleiner Hügel unten in der Mitte)
+  jump: (
+    <g>
+      <path d="M17.5 44a6.5 6.5 0 0 1 13 0z" fill="#fff" stroke="none" />
+      <path d="M6 41C7 15 37 9 41 35M32.5 29.5 41 36.5l4.5-9.5" />
+    </g>
+  )
 };
 
 export function CardIcon({ kind }: { kind: CardKind }) {

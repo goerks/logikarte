@@ -48,9 +48,12 @@ export function puzzleLayout(def: LevelDef): PuzzleLayout {
   };
 }
 
-/** Zusammensetzung des Kartenbogens: 36 Karten, 9 × 4. */
+/**
+ * Zusammensetzung des Kartenbogens: 36 Karten, 9 × 4 (ab M3d mit 4 Hüpfkarten).
+ * 14 vor reichen für jedes Rätsel (am meisten braucht der Umweg in 2-5: 7), 4 hüpfen für zwei Sprünge mit Reserve.
+ */
 export const CARD_SHEET: { kind: CardKind; count: number }[] = [
-  { kind: 'move', count: 16 }, { kind: 'turnL', count: 8 }, { kind: 'turnR', count: 8 }, { kind: 'pick', count: 4 }
+  { kind: 'move', count: 14 }, { kind: 'turnL', count: 7 }, { kind: 'turnR', count: 7 }, { kind: 'pick', count: 4 }, { kind: 'jump', count: 4 }
 ];
 export const CARD_GRID = { cols: 9, rows: 4 } as const;
 

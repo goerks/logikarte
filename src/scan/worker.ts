@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { WORLD1 } from '../content/world1';
+import { ALL_LEVELS } from '../content/worlds';
 import { scanImage } from './scan';
 import type { ScanImage } from './types';
 
@@ -7,7 +7,7 @@ import type { ScanImage } from './types';
 self.onmessage = (e: MessageEvent<{ id: number; img: ScanImage }>) => {
   const { id, img } = e.data;
   try {
-    self.postMessage({ id, result: scanImage(img, WORLD1) });
+    self.postMessage({ id, result: scanImage(img, ALL_LEVELS) });
   } catch (err) {
     self.postMessage({ id, error: String(err) });
   }

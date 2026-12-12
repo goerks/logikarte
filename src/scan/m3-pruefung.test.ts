@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import jpeg from 'jpeg-js';
 import { describe, expect, it } from 'vitest';
-import { WORLD1 } from '../content/world1';
+import { ALL_LEVELS } from '../content/worlds';
 import type { CardKind } from '../core/types';
 import { scanImage } from './scan';
 import type { ScanImage, ScanResult } from './types';
@@ -71,7 +71,7 @@ const sample = files.filter((_, i) => i % 6 === 0); // jedes sechste Blatt, dami
 describe('M3-Prüfung: Abwandlungen der Korpusbilder', () => {
   it('Blatt verkehrt herum (Foto 180° gedreht): gleiches Ergebnis wie das Original', () => {
     for (const f of sample) {
-      const t = truthOf(f), a = scanImage(load(f), WORLD1), b = scanImage(rot180(load(f)), WORLD1);
+      const t = truthOf(f), a = scanImage(load(f), ALL_LEVELS), b = scanImage(rot180(load(f)), ALL_LEVELS);
       neverWrong(b, t, `${f} 180°`);
       expect(b.levelId, f).toBe(a.levelId);
       expect(b.slots.map((s) => s?.card ?? null), f).toEqual(a.slots.map((s) => s?.card ?? null));
@@ -81,7 +81,7 @@ describe('M3-Prüfung: Abwandlungen der Korpusbilder', () => {
   it('Hochformat-Foto (90° gedreht, 1200×1600): Karten richtig', () => {
     let ok = 0, total = 0;
     for (const f of sample) {
-      const t = truthOf(f), r = scanImage(rot90(load(f)), WORLD1);
+      const t = truthOf(f), r = scanImage(rot90(load(f)), ALL_LEVELS);
       ok += neverWrong(r, t, `${f} hoch`); total += t.slots.length;
     }
     expect(ok / total).toBeGreaterThan(0.95);
@@ -89,7 +89,7 @@ describe('M3-Prüfung: Abwandlungen der Korpusbilder', () => {
 
   it('Spiegelbild (Frontkamera): nie eine falsche Karte oder ein falsches Rätsel', () => {
     for (const f of sample) {
-      const t = truthOf(f), r = scanImage(mirror(load(f)), WORLD1);
+      const t = truthOf(f), r = scanImage(mirror(load(f)), ALL_LEVELS);
       // gespiegelte AprilTags sind ungültig oder bedeuten nichts; falsch wäre jede Karte, die nicht passt
       neverWrong(r, t, `${f} gespiegelt`);
     }
@@ -98,7 +98,7 @@ describe('M3-Prüfung: Abwandlungen der Korpusbilder', () => {
   it('sehr grosses Bild (4000×3000) direkt an scanImage: richtig, aber Laufzeit messen', () => {
     const f = 'w1-03-02.jpg', t = truthOf(f);
     const big = resize(load(f), 4000, 3000);
-    const r = scanImage(big, WORLD1);
+    const r = scanImage(big, ALL_LEVELS);
     const ok = neverWrong(r, t, '4000 px');
     process.stdout.write(`\n[M3-Prüfung] 4000×3000 direkt: ${r.ms} ms, ${ok}/${t.slots.length} Felder richtig\n`);
     expect(r.levelId).toBe(t.levelId);
@@ -106,7 +106,7 @@ describe('M3-Prüfung: Abwandlungen der Korpusbilder', () => {
 
   it('verkleinert auf 1600 px wie in der App (FotoScreen MAX_W) aus 4000 px: < 600 ms', () => {
     const f = 'w1-05-03.jpg', t = truthOf(f);
-    const r = scanImage(resize(resize(load(f), 4000, 3000), 1600, 1200), WORLD1);
+    const r = scanImage(resize(resize(load(f), 4000, 3000), 1600, 1200), ALL_LEVELS);
     neverWrong(r, t, '4000→1600');
     expect(r.ms).toBeLessThan(1500); // grobe Grenze für langsame CI; Ziel < 600 ms prüft der Median in korpus.test.ts
   }, 60_000);
@@ -114,7 +114,7 @@ describe('M3-Prüfung: Abwandlungen der Korpusbilder', () => {
   it('nur halbes Blatt im Bild: Meldung fehlender Ecken, keine Karten', () => {
     const img = load('w1-02-04.jpg');
     const half = remap(img, img.width / 2, img.height, (x, y) => [x, y]);
-    const r = scanImage(half, WORLD1);
+    const r = scanImage(half, ALL_LEVELS);
     const miss = r.warnings.find((w) => w.kind === 'missingCorner' || w.kind === 'noSheet' || w.kind === 'noLevel');
     expect(miss, JSON.stringify(r.warnings)).toBeTruthy();
     neverWrong(r, truthOf('w1-02-04.jpg'), 'halbes Blatt');
@@ -124,13 +124,13 @@ describe('M3-Prüfung: Abwandlungen der Korpusbilder', () => {
     let s = 7;
     const data = new Uint8ClampedArray(1600 * 1200 * 4);
     for (let i = 0; i < data.length; i++) { s = (s * 1103515245 + 12345) >>> 0; data[i] = (s >>> 16) & 1 ? 255 : 0; }
-    const r = scanImage({ width: 1600, height: 1200, data }, WORLD1);
+    const r = scanImage({ width: 1600, height: 1200, data }, ALL_LEVELS);
     expect(r.levelId).toBeNull();
   });
 
   it('Laufzeit: jedes Korpusbild (1600×1200) unter 600 ms, Kennzahlen ausgeben', () => {
     const ms: number[] = [];
-    for (const f of readdirSync(DIR).filter((x) => x.endsWith('.jpg'))) ms.push(scanImage(load(f), WORLD1).ms);
+    for (const f of readdirSync(DIR).filter((x) => x.endsWith('.jpg'))) ms.push(scanImage(load(f), ALL_LEVELS).ms);
     ms.sort((a, b) => a - b);
     const p = (q: number) => ms[Math.min(ms.length - 1, Math.floor(q * ms.length))];
     process.stdout.write(`[M3-Prüfung] Laufzeit Node, ${ms.length} Bilder: Median ${p(0.5)} ms, 90 % ${p(0.9)} ms, Max ${ms[ms.length - 1]} ms\n`);

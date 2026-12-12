@@ -79,6 +79,7 @@ test.describe('Erststart-Logik', () => {
     await page.evaluate(() => localStorage.setItem('logikarte.progress.v1', JSON.stringify({ 'w1-01': 3 })));
     await page.reload();
     await knopf(page, 'Anleitung').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Pip und die Karten', exact: true }).click();
     await bisZurUebung(page);
     await knopf(page, 'Karte vor legen').click();
     await page.goBack();

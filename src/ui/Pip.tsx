@@ -29,7 +29,7 @@ function Apple({ x, y }: { x: number; y: number }) {
 export function Pip({ apples = 0 }: { apples?: number }) {
   return (
     <g transform="scale(.88)">
-      <ellipse cx="2" cy="5" rx="40" ry="32" fill="rgba(0,0,0,.2)" />
+      <ellipse class="pipshadow" cx="2" cy="5" rx="40" ry="32" fill="rgba(0,0,0,.2)" />
       <g fill="#4a3020">
         <ellipse cx="16" cy="-27" rx="6" ry="4.5" /><ellipse cx="16" cy="27" rx="6" ry="4.5" />
         <ellipse cx="-22" cy="-27" rx="6" ry="4.5" /><ellipse cx="-22" cy="27" rx="6" ry="4.5" />

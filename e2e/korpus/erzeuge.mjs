@@ -24,6 +24,13 @@
 // eigenen Glanzpunkten und grösserem Schatten. Je ein Drittel leicht, mittel, stark. Nicht zum Einstellen.
 //   node e2e/korpus/erzeuge.mjs --laminiert            (Seed 20261214, 30 Bilder nach test-fotos/laminiert)
 //
+// --huepfen (M3d): Legeblatt wie --blatt legeblatt, aber mit den Aufgabenkarten von Welt 2 (w2-01 … w2-05) und
+// Hüpfkarten (Kartenmarker 12, aus dem Kartenbogen .pcard[data-card="jump"]); Karten neben dem Blatt und falsch
+// gelegte Karten können auch Hüpfkarten sein. Gleiche Störungen wie der Legeblatt-Korpus.
+//   Korpus:    node e2e/korpus/erzeuge.mjs --huepfen      (Seed 20261216, 5 pro Rätsel + 2 Ecke + 3 ohne Aufgabe = 30)
+//   Prüfsatz:  node e2e/korpus/erzeuge.mjs --huepfen --seed 8821 --out test-fotos/huepfen-pruefsatz --pro-raetsel 2 --hart
+// Ohne --huepfen bleiben Zufallsfolge und Kartenarten wie bisher (alte Sätze reproduzierbar, solange der Druck gleich bleibt).
+//
 // Fester Zufalls-Seed: Ein zweiter Lauf erzeugt dieselben Bilder.
 // Korpus (zum Entwickeln):  node e2e/korpus/erzeuge.mjs
 // Prüfsatz (nur zum Prüfen, nie zum Einstellen verwenden):
@@ -38,12 +45,13 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const DIST = join(ROOT, 'node_modules/.korpus-dist'); // eigener Build-Ordner, stört dist/ der anderen nicht
 const arg = (name, def) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : def; };
 const LAM = process.argv.includes('--laminiert');
-const LAY = LAM || arg('--blatt', 'raetselblatt') === 'legeblatt';
-const OUT = resolve(ROOT, arg('--out', LAM ? 'test-fotos/laminiert' : LAY ? 'test-fotos/legeblatt' : 'test-fotos'));
+const HOP = process.argv.includes('--huepfen');
+const LAY = LAM || HOP || arg('--blatt', 'raetselblatt') === 'legeblatt';
+const OUT = resolve(ROOT, arg('--out', LAM ? 'test-fotos/laminiert' : HOP ? 'test-fotos/huepfen' : LAY ? 'test-fotos/legeblatt' : 'test-fotos'));
 const PORT = Number(arg('--port', '4174'));
 const W = 1600, H = 1200;
-const SEED = Number(arg('--seed', LAM ? '20261214' : LAY ? '20261212' : '20261211'));
-const PER_LEVEL = Number(arg('--pro-raetsel', LAM ? '6' : LAY ? '8' : '9'));
+const SEED = Number(arg('--seed', LAM ? '20261214' : HOP ? '20261216' : LAY ? '20261212' : '20261211'));
+const PER_LEVEL = Number(arg('--pro-raetsel', LAM ? '6' : HOP ? '5' : LAY ? '8' : '9'));
 // Härter (Prüfsatz): stärker geneigt, unschärfer, kleiner im Bild, mehr Rauschen, dunkleres Licht
 const HARD = process.argv.includes('--hart');
 
@@ -71,7 +79,8 @@ const PAGE = { w: 297, h: 210 };
 const SLOT = { w: 29, h: 37, cols: 5 };
 const CARD = { w: 28, h: 36 };
 const slotRect = (i) => ({ x: PAGE.w - 12 - SLOT.cols * SLOT.w + (i % SLOT.cols) * SLOT.w, y: 46 + Math.floor(i / SLOT.cols) * SLOT.h });
-const KINDS = ['move', 'turnL', 'turnR', 'pick'];
+// Kartenarten für falsch gelegte und lose Karten; Hüpfen nur mit --huepfen (sonst ändert sich die Zufallsfolge)
+const KINDS = HOP ? ['move', 'turnL', 'turnR', 'pick', 'jump'] : ['move', 'turnL', 'turnR', 'pick'];
 // Legeblatt (wie layBoardLayout() und TASK_CARD in src/print/layout.ts)
 const TASK_CARD = { w: 99, h: 105 };
 const TASK_FIELD = { x: 24, y: 44, w: TASK_CARD.w + 4, h: TASK_CARD.h + 4 };
@@ -553,7 +562,8 @@ async function main() {
       return { sheets, tasks, cards, laySheet: lay ? strip(lay) : null, cardSheet: strip(document.querySelector('[data-doc="karten"] svg.sheet')) };
     }, LAY);
     // Rätsel (erlaubte Karten, Felder) direkt aus dem Inhalt; Node 22 liest .ts ohne Typen
-    const { WORLD1: levelDefs } = await import('../../src/content/world1.ts');
+    const levelDefs = HOP ? (await import('../../src/content/world2.ts')).WORLD2 : (await import('../../src/content/world1.ts')).WORLD1;
+    if (HOP && !assets.cards.jump) throw new Error('Hüpfkarte fehlt im Kartenbogen (#drucken, .pcard[data-card="jump"])');
     // Nur Bilder und Lösungen dieses Ordners ersetzen, Unterordner (z.B. pruefsatz/) bleiben
     mkdirSync(OUT, { recursive: true });
     for (const f of readdirSync(OUT)) if (/\.(jpg|json)$/.test(f)) rmSync(join(OUT, f));

@@ -1,0 +1,24 @@
+{
+ "blatt": "legeblatt",
+ "levelId": null,
+ "slots": [],
+ "warning": "noTask",
+ "szene": {
+  "drehung": 293,
+  "neigung": 17,
+  "kamera": 651,
+  "druck": 1,
+  "unschaerfe": 0,
+  "rauschen": 0.053,
+  "jpeg": 75,
+  "pxProMm": 3.11,
+  "schief": [],
+  "verkehrt": [
+   4,
+   11
+  ],
+  "daneben": 0,
+  "aufgabe": null,
+  "aufgabenDaneben": 1
+ }
+}

@@ -3,7 +3,10 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { WORLD1 } from '../src/content/world1';
+import { ALL_LEVELS } from '../src/content/worlds';
+
+/** Aufgabenbogen: 6 Aufgaben pro Blatt (mit Welt 2 zwei Blätter). */
+const BOEGEN = Math.ceil(ALL_LEVELS.length / 6);
 import { CARD_MARKER, LAY_CORNER_MARKERS, decodeGrid, levelMarker, puzzleCode } from '../src/core/codes';
 import type { CardKind } from '../src/core/types';
 import { CARD, CARD_GRID, CARD_INSET, CARD_SHEET, CORNER, PAGE, TASK_CARD, TASK_MARKER, cornerCenters, layBoardLayout, taskCardSlots, type Rect } from '../src/print/layout';
@@ -121,20 +124,23 @@ test.describe('Druck im PDF (K1–K3)', () => {
 
   test('Aufgabenbogen: eine A4-Seite (hoch, Blatt gedreht), Rätselmarker 16 mm ±0.5 an TASK_MARKER, lesbar, eindeutig; Schneidlinien', async ({ page }, info) => {
     const { pages, info: pi } = await druckeAlsPdf(page, 'Aufgabenbogen drucken');
-    expect(pi).toMatch(/Pages:\s+1\b/);
+    expect(pi).toMatch(new RegExp(`Pages:\\s+${BOEGEN}\\b`));
     expect(pi).toMatch(/Page size:\s+59[45]\.\d+ x 841\.\d+ pts/); // A4 hoch
-    const [g] = pages;
-    expect(Math.abs(g.w - PAGE.w * PX)).toBeLessThanOrEqual(PX * 0.5);
+    expect(pages).toHaveLength(BOEGEN);
     const ids: number[] = [], rand: number[] = [];
-    taskCardSlots().slice(0, WORLD1.length).forEach((s, i) => {
+    pages.forEach((g, p) => {
+    expect(Math.abs(g.w - PAGE.w * PX)).toBeLessThanOrEqual(PX * 0.5);
+    const auf = ALL_LEVELS.slice(p * 6, p * 6 + 6);
+    taskCardSlots().slice(0, auf.length).forEach((s, i) => {
       const soll = { x: s.x + TASK_MARKER.x, y: s.y + TASK_MARKER.y, w: TASK_MARKER.w, h: TASK_MARKER.h };
       const m = messeMarker(g, soll);
       expect(m, `Marker ${i}`).not.toBeNull();
       for (const k of ['x', 'y', 'w', 'h'] as const) expect(Math.abs(m![k] - soll[k]), `Karte ${i} ${k}`).toBeLessThanOrEqual(0.5);
       expect(m!.dirty, `Ruherand Karte ${i}`).toBe(0);
-      expect(m!.id).toBe(levelMarker(WORLD1[i].id));
+      expect(m!.id).toBe(levelMarker(auf[i].id));
       ids.push(m!.id);
       rand.push(randAbstand(m!));
+    });
     });
     expect(new Set(ids).size).toBe(ids.length);
     info.annotations.push({ type: 'Rand', description: `Rätselmarker inkl. Ruherand zum Blattrand: min ${Math.min(...rand).toFixed(2)} mm` });
@@ -142,13 +148,15 @@ test.describe('Druck im PDF (K1–K3)', () => {
     // Schwarzes Quadrat mindestens 8 mm vom Blattrand (TASK_MARKER); Ruherand liegt damit bei 6 mm (Befund im Bericht)
     for (const r of rand) expect(r + TASK_MARKER.w / 8).toBeGreaterThanOrEqual(8 - 0.5);
 
-    // Schneidlinien: grau, gestrichelt, bei x = 99, 198 und y = 105 (±0.5 mm)
+    // Schneidlinien auf jedem Blatt: grau, gestrichelt, bei x = 99, 198 und y = 105 (±0.5 mm)
+    for (const g of pages) {
     const grauSpalte = (xmm: number) => { let n = 0; for (let y = 0; y < g.h; y++) { const v = px(g, xmm * PX, y); if (v < 220 && v > 60) n++; } return n / g.h; };
     const grauZeile = (ymm: number) => { let n = 0; for (let x = 0; x < g.w; x++) { const v = px(g, x, ymm * PX); if (v < 220 && v > 60) n++; } return n / g.w; };
     const bestX = (ziel: number) => { let best = 0, at = 0; for (let d = -1; d <= 1; d += 0.1) { const f = grauSpalte(ziel + d); if (f > best) { best = f; at = ziel + d; } } return { best, at }; };
     const bestY = (ziel: number) => { let best = 0, at = 0; for (let d = -1; d <= 1; d += 0.1) { const f = grauZeile(ziel + d); if (f > best) { best = f; at = ziel + d; } } return { best, at }; };
     for (let i = 1; i < TASK_CARD.cols; i++) { const r = bestX(i * TASK_CARD.w); expect(r.best).toBeGreaterThan(0.3); expect(Math.abs(r.at - i * TASK_CARD.w)).toBeLessThanOrEqual(0.5); }
     for (let i = 1; i < TASK_CARD.rows; i++) { const r = bestY(i * TASK_CARD.h); expect(r.best).toBeGreaterThan(0.3); expect(Math.abs(r.at - i * TASK_CARD.h)).toBeLessThanOrEqual(0.5); }
+    }
   });
 
   test('Legeblatt: eine Seite, Eckmarker 4–7 14 mm ±0.5, Ruherand ≥ 8 mm vom Blattrand, keine weiteren Marker', async ({ page }) => {
@@ -186,7 +194,7 @@ test.describe('Druck im PDF (K1–K3)', () => {
 
   test('Alles drucken: Aufgabenbogen + Legeblatt + Kartenbogen = 3 Seiten; ohne Aufgaben 2 Seiten', async ({ page }) => {
     let r = await druckeAlsPdf(page, 'Alles drucken');
-    expect(r.info).toMatch(/Pages:\s+3\b/);
+    expect(r.info).toMatch(new RegExp(`Pages:\\s+${BOEGEN + 2}\\b`));
     await page.getByRole('button', { name: 'Keine', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Aufgabenbogen drucken' })).toBeDisabled();
     r = await druckeAlsPdf(page, 'Alles drucken');
@@ -202,7 +210,7 @@ test.describe('Druck im PDF (K1–K3)', () => {
 // ---------------------------------------------------------------------------------------------------------------
 
 const LEGE = korpus(join(KORPUS, 'legeblatt'));
-const maxOf = (id: string) => WORLD1.find((d) => d.id === id)!.maxCards;
+const maxOf = (id: string) => ALL_LEVELS.find((d) => d.id === id)!.maxCards;
 const lastCard = (s: (CardKind | '?' | null)[]) => s.reduce((m, f, i) => (f ? i : m), -1);
 
 test.describe('Erkennung Legeblatt mit echtem Scanner', () => {
@@ -232,7 +240,7 @@ test.describe('Erkennung Legeblatt mit echtem Scanner', () => {
         await page.waitForTimeout(450); // «Los» ist kurz gesperrt (Doppeltippen)
         await los(page).click();
         await expect(page).toHaveURL(new RegExp(`#${b.levelId}$`));
-        await expect(page.getByRole('heading', { name: WORLD1.find((d) => d.id === b.levelId)!.title })).toBeVisible();
+        await expect(page.getByRole('heading', { name: ALL_LEVELS.find((d) => d.id === b.levelId)!.title })).toBeVisible();
       }
     }
     expect(ok, 'mindestens ein Korpusbild erkannt').toBeGreaterThan(0);

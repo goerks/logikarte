@@ -1,9 +1,16 @@
 import type { Level } from '../core/level';
-import { key } from '../core/types';
+import { key, type Pos } from '../core/types';
 import { Pip } from './Pip';
 
-export interface PipView { x: number; y: number; angle: number }
-export type Mood = 'idle' | 'bump' | 'win' | 'puzzled';
+/**
+ * Lage von Pip auf der Bühne. `hop` zählt die Sprünge: Ändert sich die Zahl, fliegt Pip im Bogen
+ * (von oben gesehen: er wird grösser, sein Schatten bleibt am Boden).
+ */
+export interface PipView { x: number; y: number; angle: number; hop?: number }
+/** `sunk` = nach dem Platsch kurz unsichtbar (im Wasser). */
+export type Mood = 'idle' | 'bump' | 'win' | 'puzzled' | 'sunk';
+/** Effekt auf dem Spielfeld: Platsch im Wasser. */
+export type BoardFx = { kind: 'splash'; at: Pos; n: number } | null;
 
 const S = 100;
 
@@ -15,6 +22,39 @@ function Rock({ x, y }: { x: number; y: number }) {
       <path d={`M${cx - 36} ${cy + 22}c-4-26 10-44 30-46 22-2 40 12 40 34 0 8-4 12-10 12z`} fill="#8d89a6" />
       <path d={`M${cx - 36} ${cy + 22}c8 6 52 6 70 0 0 0-4 4-10 4H${cx - 30}z`} fill="#6c6888" />
       <path d={`M${cx - 14} ${cy - 16}c8-6 20-6 26 0`} stroke="#c9c6dc" stroke-width="6" fill="none" stroke-linecap="round" />
+    </g>
+  );
+}
+
+/** Wasserfeld: blau mit Wellen. Nachbarfelder mit Wasser gehen ohne Kante ineinander über (Bach). */
+function Water({ x, y, level }: { x: number; y: number; level: Level }) {
+  const X = x * S, Y = y * S, wet = (dx: number, dy: number) => level.water.has(key({ x: x + dx, y: y + dy }));
+  const r = 22, tl = !wet(-1, 0) && !wet(0, -1) ? r : 0, tr = !wet(1, 0) && !wet(0, -1) ? r : 0;
+  const br = !wet(1, 0) && !wet(0, 1) ? r : 0, bl = !wet(-1, 0) && !wet(0, 1) ? r : 0;
+  const d = `M${X + tl} ${Y}H${X + S - tr}${tr ? `a${r} ${r} 0 0 1 ${r} ${r}` : ''}V${Y + S - br}${br ? `a${r} ${r} 0 0 1 ${-r} ${r}` : ''}H${X + bl}${bl ? `a${r} ${r} 0 0 1 ${-r} ${-r}` : ''}V${Y + tl}${tl ? `a${r} ${r} 0 0 1 ${r} ${-r}` : ''}z`;
+  const wave = (wx: number, wy: number) => <path d={`M${X + wx} ${Y + wy}q7-8 14 0t14 0`} />;
+  return (
+    <g class="water" data-water={`${x},${y}`}>
+      <path d={d} fill={(x + y) % 2 ? '#4fb3e0' : '#5bbde6'} />
+      <g stroke="#e6f7ff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".9">
+        {wave(14, 30)}{wave(52, 56)}{wave(18, 82)}
+      </g>
+    </g>
+  );
+}
+
+/** Platsch: Ringe und Tropfen dort, wo Pip ins Wasser gehüpft ist. */
+export function Splash({ at }: { at: Pos }) {
+  const cx = at.x * S + 50, cy = at.y * S + 50;
+  return (
+    <g class="splash" aria-hidden="true">
+      <circle class="ring" cx={cx} cy={cy} r="22" fill="none" stroke="#fff" stroke-width="6" />
+      <circle class="ring r2" cx={cx} cy={cy} r="12" fill="none" stroke="#fff" stroke-width="5" />
+      {[0, 60, 120, 180, 240, 300].map((a) => (
+        <g key={a} transform={`translate(${cx} ${cy}) rotate(${a})`}>
+          <path class="drop" d="M0-30c6 8 6 14 0 14s-6-6 0-14z" fill="#e6f7ff" stroke="#2a8fc0" stroke-width="2" />
+        </g>
+      ))}
     </g>
   );
 }
@@ -46,7 +86,7 @@ function Star({ x, y }: { x: number; y: number }) {
   );
 }
 
-export interface BoardProps { level: Level; pip: PipView; items: Set<string>; mood: Mood; hints?: boolean }
+export interface BoardProps { level: Level; pip: PipView; items: Set<string>; mood: Mood; hints?: boolean; fx?: BoardFx }
 
 /**
  * Kleine Pfeile links und rechts von Pip, in den Farben der Karten «links» (orange) und «rechts» (violett).
@@ -64,7 +104,7 @@ function TurnHints() {
 }
 
 /** Spielfeld-Inhalt ohne äusseres SVG, damit es auch auf Druckblättern verwendet werden kann. */
-export function BoardArt({ level, pip, items, mood, hints = true }: BoardProps) {
+export function BoardArt({ level, pip, items, mood, hints = true, fx = null }: BoardProps) {
   const cells = [];
   for (let y = 0; y < level.h; y++)
     for (let x = 0; x < level.w; x++)
@@ -73,13 +113,19 @@ export function BoardArt({ level, pip, items, mood, hints = true }: BoardProps) 
     <g>
       <rect x="-12" y="-12" width={level.w * S + 24} height={level.h * S + 24} rx="26" fill="#5fae45" />
       <g>{cells}</g>
+      {[...level.water].map((k) => { const [x, y] = k.split(',').map(Number); return <Water key={k} x={x} y={y} level={level} />; })}
       <circle cx={level.start.x * S + 50} cy={level.start.y * S + 50} r="38" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="4 10" stroke-linecap="round" opacity=".8" />
       <Star {...level.goal} />
       {[...level.rocks].map((k) => { const [x, y] = k.split(',').map(Number); return <Rock key={k} x={x} y={y} />; })}
       {level.items.filter((p) => items.has(key(p))).map((p) => <Apple key={key(p)} {...p} />)}
-      <g class="pip" style={{ transform: `translate(${pip.x * S + 50}px, ${pip.y * S + 50}px) rotate(${pip.angle}deg)` }}>
-        {hints && <TurnHints />}
-        <g class={`mood ${mood}`}><Pip apples={level.items.length - items.size} /></g>
+      {fx?.kind === 'splash' && <Splash key={fx.n} at={fx.at} />}
+      <g class={`pip${pip.hop ? ' jumping' : ''}`} style={{ transform: `translate(${pip.x * S + 50}px, ${pip.y * S + 50}px) rotate(${pip.angle}deg)` }}>
+        {/* Schatten am Boden: nur während eines Sprungs sichtbar */}
+        {pip.hop ? <ellipse key={`s${pip.hop}`} class="gshadow" cx="0" cy="0" rx="36" ry="30" fill="rgba(0,0,0,.28)" /> : null}
+        <g key={pip.hop ?? 0} class={pip.hop ? 'hop' : undefined}>
+          {hints && mood !== 'sunk' && <TurnHints />}
+          <g class={`mood ${mood}`}><Pip apples={level.items.length - items.size} /></g>
+        </g>
       </g>
     </g>
   );

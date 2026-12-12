@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import jpeg from 'jpeg-js';
+import { ALL_LEVELS } from '../src/content/worlds';
 import { ohneEinfuehrung } from './helfer/spiel';
 
 /**
@@ -59,13 +60,18 @@ for (const [blatt, knopf] of [['Legeblatt', 'Legeblatt drucken'], ['Kartenbogen'
     // Ohne Zusatz: die App selbst gibt A4 hoch vor (wie der Standard in Safari auf iPhone/iPad)
     writeFileSync(f, await page.pdf({ preferCSSPageSize: true, printBackground: true }));
     const info = execFileSync('pdfinfo', [f]).toString();
-    expect(info).toMatch(/Pages:\s+1\b/);
+    // Aufgaben: 6 pro Blatt (ab Welt 2 mehr als ein Blatt), jedes Blatt eine Seite
+    const seiten = blatt === 'Aufgaben' ? Math.ceil(ALL_LEVELS.length / 6) : 1;
+    expect(info).toMatch(new RegExp(`Pages:\\s+${seiten}\\b`));
     const [, w, h] = /Page size:\s+([\d.]+) x ([\d.]+)/.exec(info)!;
     expect(Math.abs(Number(w) - 595.3)).toBeLessThan(2); // 210 mm
     expect(Math.abs(Number(h) - 841.9)).toBeLessThan(2); // 297 mm
     const PX = 4; // px pro mm
     execFileSync('pdftoppm', ['-r', String(PX * 25.4), '-jpeg', f, join(dir, 'p')]);
-    const img = jpeg.decode(readFileSync(join(dir, readdirSync(dir).find((n) => n.endsWith('.jpg'))!)));
+    const bilder = readdirSync(dir).filter((n) => n.endsWith('.jpg')).sort();
+    expect(bilder).toHaveLength(seiten);
+    for (const bild of bilder) {
+    const img = jpeg.decode(readFileSync(join(dir, bild)));
     // Gedreht (90° im Uhrzeigersinn): Blatt-Ecke (x, y) quer liegt hoch bei (210 − y, x)
     const rot = (x: number, y: number, s: number) => [210 - y - s, x] as const;
     if (blatt === 'Legeblatt') {
@@ -80,6 +86,7 @@ for (const [blatt, knopf] of [['Legeblatt', 'Legeblatt drucken'], ['Kartenbogen'
       expect(dunkel(img, PX, x, y, ww, hh), `Rand ${x}/${y}`).toBeLessThan(0.002);
     // und die Seite ist nicht leer
     expect(dunkel(img, PX, 10, 10, 190, 277)).toBeGreaterThan(0.01);
+    }
   });
 }
 

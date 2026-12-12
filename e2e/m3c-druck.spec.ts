@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { WORLD1 } from '../src/content/world1';
+import { ALL_LEVELS, WORLDS } from '../src/content/worlds';
+
+/** Aufgabenbogen: 6 Aufgaben pro Blatt; mit Welt 2 sind es zwei Blätter. */
+const BOEGEN = Math.ceil(ALL_LEVELS.length / 6);
+const blaetter = (n: number) => (n === 1 ? '1 Blatt' : `${n} Blätter`);
 import { CARD_MARKER, LAY_CORNER_MARKERS, decodeGrid, levelMarker, puzzleCode } from '../src/core/codes';
 import { CARD, CORNER, SLOT, TASK_CARD, TASK_MARKER, cornerCenters, layBoardLayout, taskCardSlots } from '../src/print/layout';
 import { MM, blattMass } from './helfer/druck';
@@ -56,10 +61,14 @@ test.beforeEach(async ({ page }) => oeffne(page));
 test.describe('K3 Druck-Bildschirm', () => {
   test('Vorgabe alle Aufgaben; «Keine», einzelne Kachel, «Alle»; Anzahl Blätter', async ({ page }) => {
     const anzahl = page.locator('.pcount');
-    const kacheln = page.getByRole('group', { name: 'Welt 1' }).getByRole('button', { name: /^Aufgabe / });
-    await expect(kacheln).toHaveCount(WORLD1.length);
-    for (const def of WORLD1) await expect(page.getByRole('button', { name: `Aufgabe ${puzzleCode(def.id)} · ${def.title}` })).toHaveAttribute('aria-pressed', 'true');
-    await expect(anzahl).toHaveText(`${WORLD1.length} Aufgaben · 1 Blatt`);
+    // nach Welt gruppiert, jede Welt mit ihren Aufgaben
+    for (const w of WORLDS) {
+      const kacheln = page.getByRole('group', { name: `Welt ${w.n}` }).getByRole('button', { name: /^Aufgabe / });
+      await expect(kacheln).toHaveCount(w.levels.length);
+      await expect(page.getByRole('group', { name: `Welt ${w.n}` }).getByRole('heading')).toHaveText(`Welt ${w.n} · ${w.title}`);
+    }
+    for (const def of ALL_LEVELS) await expect(page.getByRole('button', { name: `Aufgabe ${puzzleCode(def.id)} · ${def.title}` })).toHaveAttribute('aria-pressed', 'true');
+    await expect(anzahl).toHaveText(`${ALL_LEVELS.length} Aufgaben · ${blaetter(BOEGEN)}`);
 
     await page.getByRole('button', { name: 'Keine', exact: true }).click();
     await expect(anzahl).toHaveText('Keine Aufgabe gewählt');
@@ -77,12 +86,12 @@ test.describe('K3 Druck-Bildschirm', () => {
 
     await page.emulateMedia({ media: 'screen' });
     await page.getByRole('button', { name: 'Alle', exact: true }).click();
-    await expect(anzahl).toHaveText(`${WORLD1.length} Aufgaben · 1 Blatt`);
+    await expect(anzahl).toHaveText(`${ALL_LEVELS.length} Aufgaben · ${blaetter(BOEGEN)}`);
   });
 
   test('«Alles drucken» nennt die Gesamtzahl der Blätter; Auswahl bleibt nach erneutem Öffnen', async ({ page }) => {
-    await expect(page.getByRole('button', { name: 'Alles drucken · 3 Blätter' })).toBeVisible();
-    await expect(page.locator('.printhelp')).toContainText('druckt die gewählten Aufgaben, das Legeblatt und den Kartenbogen: 3 Blätter');
+    await expect(page.getByRole('button', { name: `Alles drucken · ${BOEGEN + 2} Blätter` })).toBeVisible();
+    await expect(page.locator('.printhelp')).toContainText(`druckt die gewählten Aufgaben, das Legeblatt und den Kartenbogen: ${BOEGEN + 2} Blätter`);
     await expect(page.locator('.printhelp')).toContainText('Hochformat');
     await page.getByRole('button', { name: 'Keine', exact: true }).click();
     await page.getByRole('button', { name: /^Aufgabe 1-2 / }).click();
@@ -104,7 +113,7 @@ test.describe('K3 Druck-Bildschirm', () => {
       const b = (window as unknown as { __blatt: (e: Element) => { x: number; y: number; w: number; h: number } }).__blatt(g);
       return { x: b.x, y: b.y, r: b.x + b.w, b: b.y + b.h };
     }));
-    expect(boxes).toHaveLength(2);
+    expect(boxes).toHaveLength(2 * BOEGEN); // 2 Scheren pro Blatt
     for (const b of boxes) expect(Math.min(b.x, b.y, 297 - b.r, 210 - b.b)).toBeGreaterThanOrEqual(8 - 0.1);
   });
 
@@ -118,24 +127,27 @@ test.describe('K3 Druck-Bildschirm', () => {
     // Druckinhalt bleibt nach «afterprint» stehen (iOS meldet es bei offenem Dialog, druck-dialog.spec.ts)
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
     await expect(page.locator('.printroot .taskcard')).toHaveCount(1);
-    await expect(page.locator('.pcount')).toHaveText(`${WORLD1.length} Aufgaben · 1 Blatt`);
+    await expect(page.locator('.pcount')).toHaveText(`${ALL_LEVELS.length} Aufgaben · ${blaetter(BOEGEN)}`);
     await expect(page.locator('.printhelp')).toContainText('Aufgaben drucken ist freiwillig');
   });
 
   test('jeder Bereich einzeln: genau eine A4-Seite pro Blatt', async ({ page }) => {
-    for (const [knopf, blatt] of [['Aufgabenbogen drucken', 'Aufgabenbogen 1'], ['Legeblatt drucken', 'Legeblatt'], ['Kartenbogen drucken', 'Kartenbogen']]) {
+    const bogen = Array.from({ length: BOEGEN }, (_, i) => `Aufgabenbogen ${i + 1}`);
+    for (const [knopf, blaetter] of [['Aufgabenbogen drucken', bogen], ['Legeblatt drucken', ['Legeblatt']], ['Kartenbogen drucken', ['Kartenbogen']]] as const) {
       await drucke(page, knopf);
-      await expect(page.locator('.printroot .page')).toHaveCount(1);
-      const sheet = page.locator('.printroot svg.sheet');
+      await expect(page.locator('.printroot .page')).toHaveCount(blaetter.length);
+      for (const [i, blatt] of blaetter.entries()) {
+      const sheet = page.locator('.printroot svg.sheet').nth(i);
       await expect(sheet).toHaveAttribute('aria-label', blatt);
       // A4 hoch: Blatt 297 × 210 mm gedreht, Rahmen auf der Seite 210 × 297 mm, Seite genau so gross
-      const box = await sheet.boundingBox(), seite = await page.locator('.printroot .page').boundingBox();
+      const box = await sheet.boundingBox(), seite = await page.locator('.printroot .page').nth(i).boundingBox();
       expect(Math.abs(box!.width / MM - 210)).toBeLessThan(TOL);
       expect(Math.abs(box!.height / MM - 297)).toBeLessThan(TOL);
       expect(Math.abs(seite!.width / MM - 210)).toBeLessThan(TOL);
       expect(Math.abs(seite!.height / MM - 297)).toBeLessThan(TOL);
       expect(Math.abs(box!.x - seite!.x)).toBeLessThan(1);
       expect(Math.abs(box!.y - seite!.y)).toBeLessThan(1);
+      }
     }
   });
 
@@ -163,19 +175,20 @@ test.describe('K1 Aufgabenbogen', () => {
       return r.h > r.w ? { v: true, pos: r.x + r.w / 2 } : { v: false, pos: r.y + r.h / 2 };
     }));
     const xs = lines.filter((l) => l.v).map((l) => l.pos), ys = lines.filter((l) => !l.v).map((l) => l.pos);
-    expect(xs).toHaveLength(TASK_CARD.cols - 1);
-    expect(ys).toHaveLength(TASK_CARD.rows - 1);
-    xs.forEach((x, i) => expect(Math.abs(x - (i + 1) * TASK_CARD.w)).toBeLessThan(TOL));
-    ys.forEach((y, i) => expect(Math.abs(y - (i + 1) * TASK_CARD.h)).toBeLessThan(TOL));
+    expect(xs).toHaveLength((TASK_CARD.cols - 1) * BOEGEN);
+    expect(ys).toHaveLength((TASK_CARD.rows - 1) * BOEGEN);
+    // je Blatt dieselben Linien
+    xs.forEach((x, i) => expect(Math.abs(x - ((i % (TASK_CARD.cols - 1)) + 1) * TASK_CARD.w)).toBeLessThan(TOL));
+    ys.forEach((y, i) => expect(Math.abs(y - ((i % (TASK_CARD.rows - 1)) + 1) * TASK_CARD.h)).toBeLessThan(TOL));
 
     const markers = await leseMarker(page);
-    expect(markers.map((m) => m.id)).toEqual(WORLD1.map((d) => levelMarker(d.id)));
+    expect(markers.map((m) => m.id)).toEqual(ALL_LEVELS.map((d) => levelMarker(d.id)));
     const slots = taskCardSlots();
     markers.forEach((m, i) => {
       expect(Math.abs(m.w - TASK_MARKER.w), `Marker ${m.id}`).toBeLessThan(TOL);
       expect(Math.abs(m.h - TASK_MARKER.h), `Marker ${m.id}`).toBeLessThan(TOL);
-      expect(Math.abs(m.x - (slots[i].x + TASK_MARKER.x)), `Marker ${m.id} x`).toBeLessThan(TOL);
-      expect(Math.abs(m.y - (slots[i].y + TASK_MARKER.y)), `Marker ${m.id} y`).toBeLessThan(TOL);
+      expect(Math.abs(m.x - (slots[i % 6].x + TASK_MARKER.x)), `Marker ${m.id} x`).toBeLessThan(TOL);
+      expect(Math.abs(m.y - (slots[i % 6].y + TASK_MARKER.y)), `Marker ${m.id} y`).toBeLessThan(TOL);
       expect(lesbar(m.grid, m.id), `Marker ${m.id}`).toBe(true);
     });
     expect(new Set(markers.map((m) => m.id)).size).toBe(markers.length);
@@ -183,7 +196,7 @@ test.describe('K1 Aufgabenbogen', () => {
 
   test('jede Karte: Code gross, Pip in Startrichtung, erlaubte Karten', async ({ page }) => {
     const DIRS: Record<string, number> = { E: 0, S: 90, W: 180, N: 270 };
-    for (const def of WORLD1) {
+    for (const def of ALL_LEVELS) {
       const card = page.locator(`.printroot .taskcard[data-task="${def.id}"]`);
       await expect(card.locator('.pcode')).toHaveText(puzzleCode(def.id));
       expect(Number(await card.locator('.pcode').getAttribute('font-size'))).toBeGreaterThanOrEqual(10);
@@ -250,7 +263,7 @@ test('Alles drucken: alle Marker eindeutig pro Blatt, Grössen 14 / 16 / 8 mm', 
     expect(Math.abs(m.w - soll), `Marker ${m.id}`).toBeLessThan(TOL);
     expect(lesbar(m.grid, m.id), `Marker ${m.id}`).toBe(true);
   }
-  expect(markers.filter((m) => m.id >= 32).map((m) => m.id)).toEqual(WORLD1.map((d) => levelMarker(d.id)));
+  expect(markers.filter((m) => m.id >= 32).map((m) => m.id)).toEqual(ALL_LEVELS.map((d) => levelMarker(d.id)));
   expect(markers.filter((m) => m.id < 8).map((m) => m.id)).toEqual([...LAY_CORNER_MARKERS]);
   expect(markers.filter((m) => m.id < 4)).toHaveLength(0); // altes Rätselblatt wird nicht gedruckt
 });

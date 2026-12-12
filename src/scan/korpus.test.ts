@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import jpeg from 'jpeg-js';
 import { describe, expect, it } from 'vitest';
-import { WORLD1 } from '../content/world1';
+import { ALL_LEVELS } from '../content/worlds';
 import type { CardKind } from '../core/types';
 import { scanImage } from './scan';
 import type { ScanResult } from './types';
@@ -15,15 +15,20 @@ import type { ScanResult } from './types';
  * - Prüfsatz `test-fotos/pruefsatz/` (anderer Seed, etwas härter): nur zum Prüfen, nie zum Einstellen.
  * - Legeblatt `test-fotos/legeblatt/` (M3c, Ecken 4–7, Aufgabenkarte im Feld) und
  *   Legeblatt-Prüfsatz `test-fotos/legeblatt-pruefsatz/` (anderer Seed, härter, nie zum Einstellen).
- * Bericht bei jedem Lauf; mit KORPUS_BERICHT=1 zusätzlich nach docs/etappen/M3-korpus.md und M3c-korpus.md,
- * mit KORPUS_BERICHT=M3c nur M3c-korpus.md.
+ * - Hüpfen `test-fotos/huepfen/` (M3d, Legeblatt mit Aufgabenkarten von Welt 2 und Hüpfkarten) und
+ *   Hüpfen-Prüfsatz `test-fotos/huepfen-pruefsatz/` (anderer Seed, härter, nie zum Einstellen).
+ * Gescannt wird mit allen Rätseln aller Welten (ALL_LEVELS), wie im Worker der App.
+ * Bericht bei jedem Lauf; mit KORPUS_BERICHT=1 zusätzlich nach docs/etappen/M3-korpus.md, M3c-korpus.md und
+ * M3d-korpus.md, mit KORPUS_BERICHT=M3c bzw. M3d nur den jeweiligen Bericht.
  */
 const ROOT = resolve(__dirname, '../..');
 const SETS = [
   { name: 'Korpus', dir: resolve(ROOT, 'test-fotos'), min: 40 },
   { name: 'Prüfsatz', dir: resolve(ROOT, 'test-fotos/pruefsatz'), min: 20 },
   { name: 'Legeblatt', dir: resolve(ROOT, 'test-fotos/legeblatt'), min: 40 },
-  { name: 'Legeblatt-Prüfsatz', dir: resolve(ROOT, 'test-fotos/legeblatt-pruefsatz'), min: 20 }
+  { name: 'Legeblatt-Prüfsatz', dir: resolve(ROOT, 'test-fotos/legeblatt-pruefsatz'), min: 20 },
+  { name: 'Hüpfen', dir: resolve(ROOT, 'test-fotos/huepfen'), min: 25 },
+  { name: 'Hüpfen-Prüfsatz', dir: resolve(ROOT, 'test-fotos/huepfen-pruefsatz'), min: 12 }
 ];
 const LAY_SLOTS = 15;
 
@@ -33,7 +38,7 @@ interface Scene {
 }
 interface Truth { blatt?: 'legeblatt'; levelId: string | null; slots: (CardKind | null)[]; missingCorner?: number[]; warning?: 'noTask'; szene?: Scene }
 interface Row { name: string; truth: Truth; res: ScanResult; wrong: string[]; missed: number; fields: number }
-interface Summary { set: string; rows: Row[]; lines: string[]; wrong: number; missed: number; fields: number; negOk: boolean; median: number }
+interface Summary { set: string; rows: Row[]; lines: string[]; wrong: number; missed: number; fields: number; cards: number; negOk: boolean; median: number }
 
 function compare(name: string, truth: Truth, res: ScanResult): Row {
   const wrong: string[] = [];
@@ -57,7 +62,7 @@ function run(set: string, dir: string): Summary {
   for (const f of jpgs(dir)) {
     const raw = jpeg.decode(readFileSync(join(dir, f)), { useTArray: true, formatAsRGBA: true });
     const truth = JSON.parse(readFileSync(join(dir, f.replace(/\.jpg$/, '.json')), 'utf8')) as Truth;
-    const res = scanImage({ width: raw.width, height: raw.height, data: new Uint8ClampedArray(raw.data.buffer) }, WORLD1);
+    const res = scanImage({ width: raw.width, height: raw.height, data: new Uint8ClampedArray(raw.data.buffer) }, ALL_LEVELS);
     rows.push(compare(f, truth, res));
   }
   const sheets = rows.filter((r) => r.truth.levelId);
@@ -73,6 +78,15 @@ function run(set: string, dir: string): Summary {
       // Legeblatt ohne Aufgabenkarte: Felder trotzdem gelesen (15); ohne Blatt: keine
       && r.res.slots.length === (r.truth.warning === 'noTask' ? LAY_SLOTS : 0));
   const lay = rows.some((r) => r.truth.blatt === 'legeblatt');
+  // Hüpfkarten (M3d) eigens gezählt: gelegt, richtig gelesen, «?»/übersehen, als andere Karte gelesen
+  const jump = { laid: 0, ok: 0, missed: 0, wrong: 0, wrongInto: 0 };
+  for (const r of sheets) r.truth.slots.forEach((want, i) => {
+    const got = r.res.slots[i] ?? null;
+    if (want === 'jump') {
+      jump.laid++;
+      if (got === null || got.card === '?') jump.missed++; else if (got.card === 'jump') jump.ok++; else jump.wrong++;
+    } else if (got?.card === 'jump') jump.wrongInto++;
+  });
   const lines = [
     lay
       ? `Bilder: ${rows.length} (${sheets.length} Legeblätter mit Aufgabenkarte, ${rows.length - sheets.length} ohne Aufgabenkarte im Feld)`
@@ -83,12 +97,13 @@ function run(set: string, dir: string): Summary {
     `Trefferquote Felder: ${((100 * (fields - missed)) / Math.max(1, fields)).toFixed(2)} %`,
     // Beim Legeblatt sind viele der 15 Felder leer; strenger ist der Anteil an den gelegten Karten
     ...(lay ? [`Unerkannt bezogen auf gelegte Karten: ${missed} von ${cards} = ${((100 * missed) / Math.max(1, cards)).toFixed(2)} %`] : []),
+    ...(jump.laid ? [`Hüpfkarten: ${jump.laid} gelegt, ${jump.ok} richtig gelesen, ${jump.missed} unerkannt, ${jump.wrong} als andere Karte gelesen; andere Karte oder leeres Feld als «hüpfen» gelesen: ${jump.wrongInto}`] : []),
     lay ? `Ohne Aufgabenkarte im Feld richtig «noTask» (kein Rätsel, 15 Felder gelesen): ${negOk ? 'ja' : 'NEIN'}` : `Bilder ohne Blatt richtig abgewiesen: ${negOk ? 'ja' : 'NEIN'}`,
     `Laufzeit pro Bild (Node, 1600×1200): Median ${median} ms, Mittel ${Math.round(ms.reduce((a, b) => a + b, 0) / ms.length)} ms, Maximum ${ms[ms.length - 1]} ms`
   ];
   const details = rows.filter((r) => r.wrong.length || r.missed).map((r) => `  ${r.name}: ${[...r.wrong, r.missed ? `${r.missed} unerkannt` : ''].filter(Boolean).join(', ')}`);
   process.stdout.write(['', `── ${set} ──`, ...lines, ...(details.length ? ['Abweichungen:', ...details] : []), ''].join('\n') + '\n');
-  return { set, rows, lines, wrong, missed, fields, negOk, median };
+  return { set, rows, lines, wrong, missed, fields, cards, negOk, median };
 }
 
 const done: Summary[] = [];
@@ -114,8 +129,11 @@ describe('Testkorpus und Prüfsatz', () => {
 
   it.runIf(!!process.env.KORPUS_BERICHT)('Bericht schreiben', () => {
     expect(done.length).toBe(SETS.length);
-    if (process.env.KORPUS_BERICHT !== 'M3c') writeReport(done.slice(0, 2));
-    writeLayReport(done.slice(2));
+    const pick = (...names: string[]) => names.map((n) => done.find((d) => d.set === n)!);
+    const only = process.env.KORPUS_BERICHT;
+    if (only === '1') writeReport(pick('Korpus', 'Prüfsatz'));
+    if (only === '1' || only === 'M3c') writeLayReport(pick('Legeblatt', 'Legeblatt-Prüfsatz'));
+    if (only === '1' || only === 'M3d') writeJumpReport(done, pick('Hüpfen', 'Hüpfen-Prüfsatz'));
   });
 });
 
@@ -163,7 +181,7 @@ function writeReport(sets: Summary[]) {
     '',
     '## Pro Bild: Korpus',
     '',
-    'Felder: V vor, L links, R rechts, A Apfel, · leer, ? unsicher.',
+    'Felder: V vor, L links, R rechts, A Apfel, H hüpfen, · leer, ? unsicher.',
     '',
     ...table(k.rows),
     '',
@@ -227,7 +245,7 @@ function writeLayReport(sets: Summary[]) {
     '',
     '## Pro Bild: Legeblatt',
     '',
-    'Felder: V vor, L links, R rechts, A Apfel, · leer, ? unsicher.',
+    'Felder: V vor, L links, R rechts, A Apfel, H hüpfen, · leer, ? unsicher.',
     '',
     ...table(k.rows),
     '',
@@ -237,6 +255,89 @@ function writeLayReport(sets: Summary[]) {
     ''
   ].join('\n');
   writeFileSync(resolve(ROOT, 'docs/etappen/M3c-korpus.md'), md);
+}
+
+function writeJumpReport(all: Summary[], sets: Summary[]) {
+  const [k, p] = sets;
+  const pct = (a: number, b: number) => `${((100 * a) / Math.max(1, b)).toFixed(2)} %`;
+  const md = [
+    '# M3d – Korpus-Bericht Hüpfkarte und Welt 2 (synthetische Fotos)',
+    '',
+    'Erzeugt mit `KORPUS_BERICHT=M3d npm run korpus`. Generator: `e2e/korpus/erzeuge.mjs --huepfen` (fester Seed, Lauf',
+    'reproduzierbar). Legeblatt, Aufgabenkarten von Welt 2 (`svg.taskcard[data-task="w2-0x"]`) und Karten kommen aus dem',
+    'echten Druck-Bildschirm (`#drucken`), die Hüpfkarte aus dem Kartenbogen (`.pcard[data-card="jump"]`, Kartenmarker 12).',
+    '',
+    '- **Hüpfen** `test-fotos/huepfen/` (Seed 20261216, 5 Bilder pro Rätsel 2-1 … 2-5, 2 mit verdeckter Ecke, 3 ohne',
+    '  Aufgabenkarte im Feld): Entwicklungssatz. Am Scanner musste nichts eingestellt werden.',
+    '- **Hüpfen-Prüfsatz** `test-fotos/huepfen-pruefsatz/` (Seed 8821, `--hart`, 2 Bilder pro Rätsel, 2 Ecke, 3 ohne',
+    '  Aufgabe): erst erzeugt, als der Scanner fertig war, und genau einmal ausgewertet. Härter: Neigung bis 35°,',
+    '  Unschärfe bis 1.4 px, Blatt kleiner im Bild, mehr Rauschen, dunkleres Licht.',
+    '- Szenen wie beim Legeblatt-Korpus (M3c): Aufgabenkarte verschoben und gedreht, weitere Aufgabenkarten neben dem',
+    '  Blatt, Karten schief, mit Lücken, verkehrt, selten eine Karte mehr als `maxCards`, lose Karten neben dem Blatt,',
+    '  verdeckte Ecke. Neu: Hüpfkarten in den Feldern (erlaubt in allen Rätseln von Welt 2) und als falsch gelegte',
+    '  oder lose Karte; Rätsel aus Welt 2 mit bis zu 13 Karten (2-5).',
+    '- Gescannt wird mit allen Rätseln aller Welten (`ALL_LEVELS`), wie im Worker der App.',
+    '- Grenzen wie M3/M3c: 0 falsche Karten oder Rätsel, höchstens 2 % unerkannte Felder, Bilder ohne Aufgabenkarte',
+    '  geben `noTask`, Median der Laufzeit unter 600 ms.',
+    '',
+    '## Alle Sätze (gleicher Lauf, Scanner mit fünf Kartenmarkern)',
+    '',
+    '| Satz | Bilder | Felder | Karten | falsch | unerkannt (Felder) | unerkannt (Karten) | Median ms |',
+    '|---|---|---|---|---|---|---|---|',
+    ...all.map((x) => `| ${x.set} | ${x.rows.length} | ${x.fields} | ${x.cards} | ${x.wrong} | ${x.missed} = ${pct(x.missed, x.fields)} | ${pct(x.missed, x.cards)} | ${x.median} |`),
+    '',
+    'Die alten Sätze (Korpus, Prüfsatz, Legeblatt, Legeblatt-Prüfsatz) sind nicht neu erzeugt (bytegleich) und ergeben',
+    'dieselben Zahlen wie vor M3d (`M3-korpus.md`, `M3c-korpus.md`).',
+    '',
+    '## Ergebnis Hüpfen',
+    '',
+    ...k.lines.map((l) => `- ${l}`),
+    '',
+    '## Ergebnis Hüpfen-Prüfsatz',
+    '',
+    ...p.lines.map((l) => `- ${l}`),
+    '',
+    '## Zusammensetzung Hüpfen',
+    '',
+    ...composition(k.rows),
+    '',
+    '## Zusammensetzung Hüpfen-Prüfsatz',
+    '',
+    ...composition(p.rows),
+    '',
+    '## Bewertung',
+    '',
+    '- Falsch = andere Karte als gelegt, Karte in leerem Feld oder falsches Rätsel. Unerkannt = «?» oder Karte als leer gelesen.',
+    '- Keine Hüpfkarte wurde als andere Karte gelesen, keine andere Karte als Hüpfkarte. Alle Rätsel 2-1 … 2-5 wurden',
+    '  über die Aufgabenkarte richtig erkannt, auch neben Aufgabenkarten anderer Rätsel und mit verdeckter Ecke.',
+    '- Die drei «?» im Prüfsatz liegen alle in einem Bild (w2-04-ecke, 10 Karten, Ecke verdeckt): Die Karten der',
+    '  zweiten Reihe liegen auf den Markern der ersten Reihe. Der Scanner sieht die Felder belegt und meldet «?» statt',
+    '  zu raten. Bezogen auf alle Felder 1.67 % (Grenze 2 %), bezogen auf die gelegten Karten 3 von 73.',
+    '- Gegenprobe Druck: Der Legeblatt-Korpus wurde mit dem neuen Kartenbogen (mit Hüpfkarten) und gleichem Seed',
+    '  probeweise neu erzeugt (nicht eingecheckt): gleiche Lösungen (JSON bytegleich), 39 von 45 Bildern anders, weil',
+    '  sich der Druck geändert hat; Ergebnis wie mit den alten Bildern (0 falsch, 4 von 630 Feldern unerkannt).',
+    '- Synthetische Bilder ersetzen keine echten Fotos (siehe M3-korpus.md).',
+    '',
+    '## Fünf Kartenmarker beim weichen Lesen',
+    '',
+    '- Das weiche Lesen vergleicht unscharfe Marker mit den Mustern aller Kartenmarker; mit der Hüpfkarte sind es fünf',
+    '  statt vier. Schwellen unverändert (R² ≥ 0.75, Vorsprung ≥ 0.15). Begründung und Messung in `docs/codes.md`:',
+    '  engstes Paar 9/12 (ideales Muster: Vorsprung 0.28, vorher 8/10 mit 0.31); in der Simulation (4000 Marker,',
+    '  auch sehr unscharf und mit verfehltem Viereck) 0 falsche weiche Lesungen, falsche Erstplatzierte höchstens 0.12',
+    '  Vorsprung. Hamming-Abstand von 12 zu den anderen Kartenmarkern mindestens 12 (wie 8/10 bisher).',
+    '',
+    '## Pro Bild: Hüpfen',
+    '',
+    'Felder: V vor, L links, R rechts, A Apfel, H hüpfen, · leer, ? unsicher.',
+    '',
+    ...table(k.rows),
+    '',
+    '## Pro Bild: Hüpfen-Prüfsatz',
+    '',
+    ...table(p.rows),
+    ''
+  ].join('\n');
+  writeFileSync(resolve(ROOT, 'docs/etappen/M3d-korpus.md'), md);
 }
 
 const show = (r: ScanResult) => r.slots.map((s) => (s === null ? '·' : s.card === '?' ? '?' : SHORT[s.card])).join('');
@@ -273,4 +374,4 @@ function layComposition(sc: Scene[]): string[] {
   ];
 }
 
-const SHORT: Record<CardKind, string> = { move: 'V', turnL: 'L', turnR: 'R', pick: 'A', jump: 'H' /* M3d-Platzhalter (Kern): App-Rolle ersetzt */ };
+const SHORT: Record<CardKind, string> = { move: 'V', turnL: 'L', turnR: 'R', pick: 'A', jump: 'H' };

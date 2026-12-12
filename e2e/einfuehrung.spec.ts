@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { INTRO_BASICS } from '../src/content/tutorial';
 import { WORLD1 } from '../src/content/world1';
+import { ALL_LEVELS } from '../src/content/worlds';
 import { INTRO_KEY, einfuehrungDurch, frisch, neuesGeraet } from './helfer/spiel';
 
 /** M3b: Einführung beim ersten Start (docs/etappen/M3b.md, K1–K8). */
@@ -177,8 +178,8 @@ test('K5/K6: geführte Übungen bis zum Ende, falsches Tippen ist keine Sackgass
   await knopf(page, 'Zur Weltkarte').click();
   await expect(weltkarte(page)).toBeVisible();
   await expect(page.getByRole('button', { name: /^Rätsel 1-1:.*als Nächstes$/ })).toBeVisible();
-  await expect(page.getByText(`0 von ${WORLD1.length * 3} Sternen`)).toBeVisible();
-  await expect(page.locator('.path li')).toHaveCount(WORLD1.length);
+  await expect(page.getByRole('region', { name: /^Welt 1/ }).getByText(`0 von ${WORLD1.length * 3} Sternen`)).toBeVisible();
+  await expect(page.locator('.path li')).toHaveCount(ALL_LEVELS.length);
   const progress = JSON.parse(await page.evaluate(() => localStorage.getItem('logikarte.progress.v1') ?? '{}'));
   expect(Object.keys(progress).filter((k) => k.startsWith('t-'))).toEqual([]);
   expect(await merker(page)).not.toBeNull();
@@ -189,7 +190,7 @@ test('K5/K6: geführte Übungen bis zum Ende, falsches Tippen ist keine Sackgass
 test('K6: Übungen erscheinen nicht im Druck', async ({ page }) => {
   await frisch(page);
   await page.goto('./#drucken');
-  await expect(page.locator('.tasktile')).toHaveCount(WORLD1.length);
+  await expect(page.locator('.tasktile')).toHaveCount(ALL_LEVELS.length);
   await expect(page.locator('[data-doc^="t-"]')).toHaveCount(0);
   await expect(page.locator('[data-task^="t-"]')).toHaveCount(0);
 });
@@ -202,6 +203,8 @@ test('K7: «Anleitung» auf der Weltkarte startet die Einführung neu; Fortschri
   const box = (await anleitung.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(44);
   await anleitung.click();
+  // M3d: Auswahl der Anleitung (Grundlagen oder Hüpfen)
+  await page.getByRole('dialog').getByRole('button', { name: 'Pip und die Karten', exact: true }).click();
   await expect(page.getByText('Das ist Pip, der Igel. Pip will zum Stern.')).toBeVisible();
   await bisZurUebung(page);
   await knopf(page, 'Karte vor legen').click();
@@ -279,6 +282,7 @@ test('Korrektur T1: «Weiter» reagiert sofort auf jeder Seite, «Anleitung» gl
   await frisch(page);
   await page.reload();
   await knopf(page, 'Anleitung').click({ timeout: 1000 });
+  await page.getByRole('dialog').getByRole('button', { name: 'Pip und die Karten', exact: true }).click({ timeout: 1000 });
   await expect(page.getByText(INTRO_BASICS.pages[0].text)).toBeVisible({ timeout: 1000 });
 });
 
@@ -300,6 +304,7 @@ test('Korrektur T2: Neuladen mitten in der Einführung macht dort weiter; «Anle
   await expect(page.getByText(`Übung 1 von ${INTRO_BASICS.exercises.length}`)).toBeVisible();
   await knopf(page, 'Überspringen').click();
   await knopf(page, 'Anleitung').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Pip und die Karten', exact: true }).click();
   await expect(page.getByText(INTRO_BASICS.pages[0].text)).toBeVisible();
 });
 
@@ -310,6 +315,7 @@ test('Korrektur P1: nach der Einführung führt Browser-Zurück nicht wieder hin
   await expect(page).not.toHaveURL(/#anleitung/);
   // über «Anleitung» geöffnet: Zurück nach dem Überspringen bleibt auf der Weltkarte
   await knopf(page, 'Anleitung').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Pip und die Karten', exact: true }).click();
   await knopf(page, 'Überspringen').click();
   await page.goBack();
   await expect(weltkarte(page)).toBeVisible();

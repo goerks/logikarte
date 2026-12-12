@@ -75,9 +75,20 @@ Code: `src/scan/` – `scan.ts` (Foto → `ScanResult`), `aruco.ts` (Markersuche
    Markergrösse mitten im Feld unlesbar, wird es
    - leicht verschoben und skaliert nochmals hart gelesen (75 Varianten, nur eindeutige Ergebnisse), dann
    - **weich gelesen:** Das gemessene 10×10-Raster (mit Ruhezone) wird mit dem erwarteten, gleich unscharf
-     gemachten Muster der vier Kartenmarker verglichen (lineare Anpassung, Bestimmtheitsmass R²). Angenommen
+     gemachten Muster der fünf Kartenmarker (8–12, ab M3d mit «hüpfen») verglichen (lineare Anpassung, Bestimmtheitsmass R²). Angenommen
      nur bei R² ≥ 0.75 und mindestens 0.15 Vorsprung vor dem zweitbesten Kartenmarker. Kalibriert an
      Entwicklungsbildern: richtige Lesungen R² 0.82–0.96, Vorsprung ≥ 0.21; dort keine falsche Lesung.
+     **Fünf statt vier Kartenmarker (M3d):** Schwellen unverändert, nachgeprüft:
+     - Hamming-Abstand (kleinster über alle Drehungen) von 12 zu 8/9/10/11: 12/16/14/15; vorher kleinster
+       Abstand unter Kartenmarkern ebenfalls 12 (8/10). Das harte Lesen (≤ 2) bleibt damit gleich sicher.
+     - Weiche Muster, ideal und gleich unscharf: R² eines fremden Kartenmarkers höchstens 0.72 (engstes Paar 9/12,
+       vorher 8/10 mit 0.69), Vorsprung des richtigen also mindestens 0.28 (vorher 0.31) – gut über 0.15.
+     - Simulation (4000 Marker je Lauf, Gauss-Unschärfe bis σ = 4 bzw. 5.8 px bei 5–7 px pro Zelle, Rauschen,
+       Lichtverlauf, Viereck um bis 3 bzw. 5.5 px verfehlt): 0 falsche weiche Lesungen mit vier und mit fünf
+       Markern. Lag ein fremder Marker vorne, war sein Vorsprung höchstens 0.12 (bei R² ≥ 0.75 höchstens 0.03),
+       also weit unter 0.15. Preis: etwas mehr «nicht erkannt» (normal 9 % statt 8 % der simulierten, sehr
+       unscharfen Marker), weil der Vorsprung im Mittel kleiner wird (Median 0.29 statt 0.31).
+     - Test: `src/scan/aruco.test.ts` liest alle fünf Kartenmarker in allen Drehungen weich, mit Vorsprung > 0.25.
 7. **Felder:** eine Karte → Karte mit `confidence` (sinkt mit Hamming-Abstand und Abstand zur Feldmitte);
    zwei verschiedene Karten in einem Feld → «?»; nichts lesbar, aber das Feld ist sichtbar belegt → «?»;
    sonst leer. «Sichtbar belegt» heisst: ein unlesbares Viereck in Markergrösse liegt mitten im Feld, oder mehr
@@ -135,6 +146,15 @@ Bericht: `docs/etappen/M3-korpus.md` (`KORPUS_BERICHT=1 npm run korpus` schreibt
   leicht/mittel/stark) nach `test-fotos/laminiert/`, nie zum Einstellen. Test `src/scan/laminiert.test.ts`: 0 falsche
   Karten oder Rätsel, bei «leicht» höchstens 2 % unerkannt, sonst nur berichtet. Bericht `docs/etappen/M3c-laminiert.md`
   (`LAMINIERT_BERICHT=1 npx vitest run src/scan/laminiert.test.ts`).
+
+- Hüpfen (M3d): `node e2e/korpus/erzeuge.mjs --huepfen` nimmt Legeblatt, Aufgabenkarten von Welt 2 und den Kartenbogen
+  mit Hüpfkarten (`.pcard[data-card="jump"]`) aus `#drucken`. Korpus `test-fotos/huepfen/` (Seed 20261216, 30 Bilder)
+  zum Einstellen; Prüfsatz `test-fotos/huepfen-pruefsatz/` (Seed 8821, `--hart`, `--pro-raetsel 2`, 15 Bilder) nur zum
+  Prüfen. Gleiche Grenzen, im selben Test. Bericht `docs/etappen/M3d-korpus.md` (`KORPUS_BERICHT=M3d npm run korpus`).
+  Ohne `--huepfen` zieht der Generator dieselben Zufallszahlen wie vorher (Kartenarten ohne Hüpfen); weil sich der
+  Druck geändert hat, wären die Bilder trotzdem nicht mehr bytegleich. Die alten Sätze werden darum nicht neu erzeugt.
+- Scanner und alle Korpus-Tests lesen mit allen Rätseln aller Welten (`ALL_LEVELS` aus `src/content/worlds.ts`),
+  der Worker ebenso.
 
 **Einbindung von js-aruco2:** Die Bibliothek hängt `CV` und `AR` an `this` und exportiert nichts. Im
 Worker-Build ist `this` undefiniert; darum lädt `aruco.ts` den Quelltext mit `?raw` (als Text ins Bundle)

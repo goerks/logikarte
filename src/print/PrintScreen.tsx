@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { parseLevelId, puzzleCode } from '../core/codes';
 import type { Level } from '../core/level';
 import { IconBack, IconPrint } from '../ui/icons';
+import { WORLDS } from '../content/worlds';
 import { TASK_CARD } from './layout';
 import { CardSheet, LayBoardSheet, PuzzleSheet, TaskSheet } from './Sheets';
 
@@ -115,7 +116,7 @@ export function PrintScreen({ levels, onBack }: { levels: Level[]; onBack(): voi
         </div>
         {worlds.map((w) => (
           <div key={w} class="tasktiles" role="group" aria-label={`Welt ${w}`}>
-            <h3>Welt {w}</h3>
+            <h3>Welt {w}{WORLDS.find((x) => x.n === w) ? ` · ${WORLDS.find((x) => x.n === w)!.title}` : ''}</h3>
             <ul>
               {levels.filter((l) => parseLevelId(l.def.id).world === w).map((l) => {
                 const on = sel.has(l.def.id), code = puzzleCode(l.def.id);

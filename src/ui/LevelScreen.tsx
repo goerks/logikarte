@@ -3,8 +3,8 @@ import { cardsToProgram } from '../core/cards';
 import { puzzleCode } from '../core/codes';
 import { simulate, type Ev } from '../core/interpreter';
 import { inside, type Level } from '../core/level';
-import { DX, DY, key, type CardKind } from '../core/types';
-import { Board, type Mood, type PipView } from './Board';
+import { DX, DY, key, type CardKind, type Pos } from '../core/types';
+import { Board, type BoardFx, type Mood, type PipView } from './Board';
 import { Card, CARD_LABEL } from './Card';
 import { IconBack, IconCamera, IconClear, IconPlay, IconRetry, IconSpeak, IconUndo, Stars } from './icons';
 import { Finger } from './Finger';
@@ -12,6 +12,8 @@ import { Pip } from './Pip';
 import { canSpeak, speak } from './speak';
 
 type Phase = 'edit' | 'running' | 'bump' | 'end' | 'limit' | 'win';
+/** Was beim Anhalten passiert ist (für den Hinweis): Laufen gegen Rand/Stein/Wasser oder misslungener Sprung. */
+type Stop = 'edge' | 'rock' | 'water' | 'jumpEdge' | 'jumpRock' | 'splash';
 type Done = Extract<Ev, { t: 'done' }>;
 
 const STEP_MS = 620;
@@ -38,11 +40,13 @@ interface Props {
   /** Mit initialCards: Pip läuft sofort los. */
   autoRun?: boolean;
   onBack(): void; onNext?: () => void; onWin(stars: number): void; onPhoto?: () => void;
+  /** Letztes Rätsel einer Welt: Weltnummer für «Welt N geschafft!» und Titel der nächsten Welt (falls es eine gibt). */
+  worldEnd?: { n: number; next?: string };
   /** Nur in der Einführung: geführte Übung statt freies Rätsel (ohne Code, ohne Sterne). */
   guide?: Guide;
 }
 
-export function LevelScreen({ level, index, total, best, initialCards, autoRun, onBack, onNext, onWin, onPhoto, guide }: Props) {
+export function LevelScreen({ level, index, total, best, initialCards, autoRun, onBack, onNext, onWin, onPhoto, guide, worldEnd }: Props) {
   const def = level.def;
   const startPip = (): PipView => ({ x: level.start.x, y: level.start.y, angle: level.dir * 90 });
   const [cards, setCards] = useState<CardKind[]>([]);
@@ -53,9 +57,15 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
   const [errAt, setErrAt] = useState<number | null>(null);
   const [mood, setMood] = useState<Mood>('idle');
   const [done, setDone] = useState<Done | null>(null);
-  const [bumpEdge, setBumpEdge] = useState(false);
+  const [stop, setStop] = useState<Stop>('rock');
   const [missPick, setMissPick] = useState<number | null>(null);
+  // Pip ist über einen Apfel gehüpft (der Apfel bleibt liegen): Hinweis, falls am Ende ein Apfel fehlt
+  const [hopApple, setHopApple] = useState<number | null>(null);
+  const [fx, setFx] = useState<BoardFx>(null);
   const timer = useRef<number | undefined>(undefined);
+  // Zwischenschritte eines Sprungs (Flug, Platsch, zurück); werden mit reset abgebrochen
+  const subs = useRef<number[]>([]);
+  const later = (ms: number, f: () => void) => { subs.current.push(window.setTimeout(f, ms)); };
   const pipRef = useRef(pip);
   pipRef.current = pip;
 
@@ -63,8 +73,9 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
 
   const reset = () => {
     clearTimeout(timer.current);
+    subs.current.forEach(clearTimeout); subs.current = [];
     setPip(startPip()); setItems(new Set(level.items.map(key)));
-    setActive(null); setErrAt(null); setMissPick(null); setMood('idle'); setDone(null); setPhase('edit');
+    setActive(null); setErrAt(null); setMissPick(null); setHopApple(null); setFx(null); setMood('idle'); setDone(null); setPhase('edit');
   };
 
   // Level wechselt: alles zurück auf Anfang (oder auf die Karten aus dem Foto).
@@ -73,7 +84,7 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
     setCards(given);
     reset();
     if (autoRun && given.length) play(given);
-    return () => clearTimeout(timer.current);
+    return () => { clearTimeout(timer.current); subs.current.forEach(clearTimeout); };
   }, [level, initialCards]);
 
   const edit = (next: CardKind[]) => { if (phase !== 'edit') reset(); setCards(next); };
@@ -85,33 +96,63 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
     reset();
     const { events } = simulate(level, cardsToProgram(list));
     setPhase('running');
-    const ms = reduced() ? 260 : STEP_MS;
-    let i = 0, miss: number | null = null;
+    const calm = reduced(), ms = calm ? 260 : STEP_MS;
+    // Sprungdauer passt zu .pip.jumping in styles.css
+    const fly = calm ? 200 : 700;
+    let i = 0, miss: number | null = null, hops = 0, hopMiss: number | null = null;
+    const left = new Set(level.items.map(key));
+    let wait = ms;
+    const at = (p: Pos) => setPip((v) => ({ ...v, x: p.x, y: p.y, hop: undefined }));
+    const hopTo = (p: Pos) => { hops++; setPip((v) => ({ ...v, x: p.x, y: p.y, hop: hops })); };
     const tick = () => {
       const ev = events[i++];
       if (!ev) return;
       if (ev.t !== 'done') setActive(ev.src ?? null);
+      wait = ms;
       switch (ev.t) {
-        case 'move': setPip((p) => ({ ...p, x: ev.to.x, y: ev.to.y })); setMood('idle'); break;
-        case 'turn': setPip((p) => ({ ...p, angle: p.angle + ev.delta * 90 })); break;
+        case 'move': at(ev.to); setMood('idle'); break;
+        case 'turn': setPip((p) => ({ ...p, angle: p.angle + ev.delta * 90, hop: undefined })); break;
+        case 'jump':
+          hopTo(ev.to); setMood('idle');
+          if (left.has(key(ev.over)) && hopMiss === null && ev.src !== undefined) { hopMiss = ev.src; setHopApple(hopMiss); }
+          wait = fly + 150;
+          break;
+        case 'splash':
+          // Flug ins Wasser, Platsch (Pip taucht unter), dann steht er nass wieder auf dem Feld davor
+          hopTo(ev.to); setErrAt(ev.src ?? null); setStop('splash');
+          later(fly, () => { setFx({ kind: 'splash', at: ev.to, n: hops }); setMood('sunk'); });
+          later(fly + (calm ? 200 : 550), () => at(ev.from));
+          later(fly + (calm ? 300 : 1000), () => setMood('bump'));
+          wait = fly + (calm ? 500 : 1350);
+          break;
         case 'pick':
-          if (ev.ok) setItems((s) => { const n = new Set(s); n.delete(key(ev.at)); return n; });
+          if (ev.ok) { left.delete(key(ev.at)); setItems((s) => { const n = new Set(s); n.delete(key(ev.at)); return n; }); }
           setMood(ev.ok ? 'idle' : 'puzzled');
           if (!ev.ok && miss === null && ev.src !== undefined) { miss = ev.src; setMissPick(miss); }
           break;
         case 'bump': {
-          const p = pipRef.current, d = (((p.angle / 90) % 4) + 4) % 4;
-          setBumpEdge(!inside(level, { x: p.x + DX[d], y: p.y + DY[d] }));
-          setMood('bump'); setErrAt(ev.src ?? null);
+          setErrAt(ev.src ?? null);
+          if (ev.jump) {
+            // Sprung auf einen Stein oder über den Rand: Pip hebt ab, prallt zurück und bleibt, wo er war
+            const { from, over, to, edge } = ev.jump;
+            setStop(edge ? 'jumpEdge' : 'jumpRock');
+            hopTo(inside(level, over) && !edge ? over : { x: from.x + (to.x - from.x) * 0.2, y: from.y + (to.y - from.y) * 0.2 });
+            later(fly * 0.55, () => { at(from); setMood('bump'); });
+            wait = fly + 300;
+          } else {
+            const p = pipRef.current, d = (((p.angle / 90) % 4) + 4) % 4, n = { x: p.x + DX[d], y: p.y + DY[d] };
+            setStop(!inside(level, n) ? 'edge' : level.water.has(key(n)) ? 'water' : 'rock');
+            setMood('bump');
+          }
           break;
         }
         case 'done':
           setActive(null); setDone(ev); setPhase(ev.outcome);
-          if (ev.outcome === 'end' && ev.itemsLeft && miss !== null) setErrAt(miss);
+          if (ev.outcome === 'end' && ev.itemsLeft && (miss ?? hopMiss) !== null) setErrAt(miss ?? hopMiss);
           if (ev.outcome === 'win') { setMood('win'); onWin(list.length <= def.best ? 3 : 2); }
           return;
       }
-      timer.current = window.setTimeout(tick, ms);
+      timer.current = window.setTimeout(tick, wait);
     };
     timer.current = window.setTimeout(tick, 250);
   };
@@ -119,9 +160,19 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
   const hint = useMemo(() => {
     switch (phase) {
       case 'running': return 'Pip läuft …';
-      case 'bump': return `Autsch! Bei Karte ${(errAt ?? 0) + 1} stösst Pip ${bumpEdge ? 'an den Rand' : 'an einen Stein'}. Schau, wohin seine Nase vorher gezeigt hat. Vielleicht ist schon eine Karte davor falsch.`;
+      case 'bump': {
+        const n = (errAt ?? 0) + 1;
+        switch (stop) {
+          case 'splash': return `Platsch! Bei Karte ${n} ist Pip ins Wasser gehüpft. Beim Hüpfen braucht er ein freies Feld zum Landen.`;
+          case 'jumpRock': return `Autsch! Bei Karte ${n} will Pip auf einen Stein hüpfen. Beim Hüpfen braucht er ein freies Feld zum Landen.`;
+          case 'jumpEdge': return `Hoppla! Bei Karte ${n} würde Pip über den Rand hüpfen. Beim Hüpfen braucht er ein freies Feld zum Landen.`;
+          case 'water': return `Halt! Bei Karte ${n} steht Pip am Wasser. Pip kann nicht schwimmen. Über Wasser kommt er nur mit Hüpfen.`;
+          default: return `Autsch! Bei Karte ${n} stösst Pip ${stop === 'edge' ? 'an den Rand' : 'an einen Stein'}. Schau, wohin seine Nase vorher gezeigt hat. Vielleicht ist schon eine Karte davor falsch.`;
+        }
+      }
       case 'end':
         if (done?.itemsLeft && missPick !== null) return `Bei Karte ${missPick + 1} lag unter Pip kein Apfel. Die Apfel-Karte wirkt nur, wenn Pip genau auf dem Apfel steht.`;
+        if (done?.itemsLeft && hopApple !== null) return `Ein Apfel fehlt noch. Bei Karte ${hopApple + 1} ist Pip über den Apfel gehüpft. Dabei bleibt der Apfel liegen. Pip muss auf dem Apfel stehen, dann die Apfel-Karte.`;
         if (done?.itemsLeft) return 'Ein Apfel fehlt noch. Lege die Apfel-Karte, wenn Pip auf dem Apfel steht.';
         return 'Die Karten sind fertig, aber Pip ist noch nicht beim Stern.';
       case 'limit': return 'Das Programm hört nicht mehr auf. Pip macht eine Pause.';
@@ -129,7 +180,7 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
         if (cards.length >= def.maxCards) return 'Die Leiste ist voll. Fertig? Dann drücke auf «Los». Oder tippe eine Karte in der Leiste an, um sie wegzunehmen.';
         return cards.length ? 'Fertig? Dann drücke auf «Los».' : 'Tippe unten auf eine Karte. Sie kommt in die Leiste.';
     }
-  }, [phase, errAt, bumpEdge, done, missPick, cards.length, def.maxCards]);
+  }, [phase, errAt, stop, done, missPick, hopApple, cards.length, def.maxCards]);
 
   // Geführt: Was ist der nächste Schritt, und was sagt die Sprechblase dazu?
   const lead = useMemo((): { target: Target; text: string } | null => {
@@ -177,7 +228,7 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
 
       <div class="stage">
         <div class={`boardwrap${turnHint}`}>
-          <Board level={level} pip={pip} items={items} mood={mood} />
+          <Board level={level} pip={pip} items={items} mood={mood} fx={fx} />
           {/* Am Tisch ohne gedruckte Aufgabenkarte: Aufgabe hier ansehen, Karten aufs Legeblatt, «Foto» prüft */}
           {onPhoto && !guide && <p class="tablehint"><IconCamera /> Am Tisch: Karten aufs Legeblatt legen, dann «Foto». Die Aufgabe siehst du hier.</p>}
         </div>
@@ -216,7 +267,7 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
             {!guide && <p class={`hint ${phase}`} role="status">{hint}</p>}
           </section>
 
-          <section class="palette" aria-label="Karten">
+          <section class={`palette${def.cards.length > 4 ? ' many' : ''}`} aria-label="Karten">
             {def.cards.map((k) => (
               <button key={k} class={`pick${mark(isCard(k))}`} onClick={() => add(k)} disabled={running || cards.length >= def.maxCards}
                 aria-label={`Karte ${CARD_LABEL[k]} legen`}>
@@ -256,7 +307,7 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
         <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="wintitle">
           <div class="win">
             <Stars n={stars} size="l" />
-            <h2 id="wintitle">{onNext ? 'Geschafft!' : `Welt ${puzzleCode(def.id).split('-')[0]} geschafft!`}</h2>
+            <h2 id="wintitle">{worldEnd ? `Welt ${worldEnd.n} geschafft!` : onNext ? 'Geschafft!' : `Welt ${puzzleCode(def.id).split('-')[0]} geschafft!`}</h2>
             <p>{stars === 3
               ? `Mit nur ${cards.length} Karten. Besser geht es nicht.`
               : `Mit ${cards.length} Karten. Es geht auch mit ${def.best}. Probierst du es?`}</p>
@@ -264,6 +315,7 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
               <button class="go alt" onClick={reset}><IconRetry /> Nochmal</button>
               {onNext && <button class="go" onClick={onNext}>Weiter <IconPlay /></button>}
             </div>
+            {worldEnd?.next && onNext && <p class="worlddone">Weiter geht es in Welt {worldEnd.n + 1}: {worldEnd.next}.</p>}
             {!onNext && <p class="worlddone">Du hast alle Rätsel gelöst. Pip ist satt und glücklich.</p>}
             <button class="maplink" onClick={onBack}>Weltkarte ansehen</button>
           </div>

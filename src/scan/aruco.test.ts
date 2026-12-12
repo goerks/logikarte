@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { markerGrid } from '../core/codes';
+import { CARD_MARKER, markerGrid } from '../core/codes';
 import { decodeSoft, detectMarkers } from './aruco';
 
+const CARDS = Object.values(CARD_MARKER); // alle Kartenmarker, wie SOFT_IDS im Scanner (M3d: mit 12 = hüpfen)
 const rot = (g: boolean[][]) => g[0].map((_, i) => g.map((r) => r[i]).reverse()); // 90° im Uhrzeigersinn
 
 /** Marker mit px Pixeln pro Zelle auf weissem Grund, 3 Zellen Rand. */
@@ -15,7 +16,7 @@ function image(g: boolean[][], px = 10) {
 describe('Markersuche', () => {
   it('liest alle Marker mit Bedeutung in allen Drehungen; Ecke 0 ist die gedruckte obere linke Ecke', () => {
     const tl: [number, number][] = [[30, 30], [110, 30], [110, 110], [30, 110]];
-    for (const m of [0, 1, 2, 3, 8, 9, 10, 11, 32, 36, 51]) {
+    for (const m of [0, 1, 2, 3, 4, 7, 8, 9, 10, 11, 12, 32, 36, 51, 52, 56]) {
       let g = markerGrid(m);
       for (let r = 0; r < 4; r++) {
         const found = detectMarkers(image(g));
@@ -41,13 +42,17 @@ describe('Markersuche', () => {
   it('weiches Lesen: richtige Karte und Ecke 0 in allen Drehungen, auch stark unscharf', () => {
     const tl: [number, number][] = [[30, 30], [110, 30], [110, 110], [30, 110]];
     const quad = [{ x: 30, y: 30 }, { x: 110, y: 30 }, { x: 110, y: 110 }, { x: 30, y: 110 }];
-    for (const m of [8, 9, 10, 11]) {
+    expect(CARDS).toEqual([8, 9, 10, 11, 12]);
+    for (const m of CARDS) {
       let g = markerGrid(m);
       for (let r = 0; r < 4; r++) {
         for (const blur of [0, 6]) {
           const img = boxBlur(image(g), blur);
-          const found = decodeSoft(img, quad, [8, 9, 10, 11]);
+          const found = decodeSoft(img, quad, CARDS);
           expect(found?.id, `Marker ${m}, Drehung ${r}, Unschärfe ${blur}`).toBe(m);
+          // Abstand der weichen Muster (M3d, fünf Kartenmarker): Vorsprung vor dem zweitbesten deutlich über der
+          // Schwelle 0.15 (gemessen mindestens 0.28 bei idealem, unscharfem Muster; engstes Paar 9/12)
+          expect(found!.r2 - found!.second, `Vorsprung ${m}/${r}/${blur}`).toBeGreaterThan(0.25);
           const c = found!.corners[0];
           expect(Math.hypot(c.x - tl[r][0], c.y - tl[r][1]), `Ecke 0 bei ${m}/${r}`).toBeLessThan(6);
         }
@@ -58,8 +63,8 @@ describe('Markersuche', () => {
 
   it('weiches Lesen: leere Fläche oder fremder Marker ergeben nichts', () => {
     const quad = [{ x: 30, y: 30 }, { x: 110, y: 30 }, { x: 110, y: 110 }, { x: 30, y: 110 }];
-    expect(decodeSoft({ width: 140, height: 140, data: new Uint8ClampedArray(140 * 140).fill(240) }, quad, [8, 9, 10, 11])).toBeNull();
-    for (const other of [0, 1, 2, 3, 32, 36]) expect(decodeSoft(image(markerGrid(other)), quad, [8, 9, 10, 11]), `Marker ${other}`).toBeNull();
+    expect(decodeSoft({ width: 140, height: 140, data: new Uint8ClampedArray(140 * 140).fill(240) }, quad, CARDS)).toBeNull();
+    for (const other of [0, 1, 2, 3, 13, 32, 36, 52]) expect(decodeSoft(image(markerGrid(other)), quad, CARDS), `Marker ${other}`).toBeNull();
   });
 });
 

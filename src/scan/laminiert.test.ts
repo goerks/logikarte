@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import jpeg from 'jpeg-js';
 import { describe, expect, it } from 'vitest';
-import { WORLD1 } from '../content/world1';
+import { ALL_LEVELS } from '../content/worlds';
 import type { CardKind } from '../core/types';
 import { scanImage } from './scan';
 import type { ScanResult } from './types';
@@ -71,7 +71,7 @@ describe('Laminiert (M3c)', () => {
     for (const f of jpgs(DIR)) {
       const raw = jpeg.decode(readFileSync(join(DIR, f)), { useTArray: true, formatAsRGBA: true });
       const truth = JSON.parse(readFileSync(join(DIR, f.replace(/\.jpg$/, '.json')), 'utf8')) as Truth;
-      rows.push(evaluate(f, truth, scanImage({ width: raw.width, height: raw.height, data: new Uint8ClampedArray(raw.data.buffer) }, WORLD1)));
+      rows.push(evaluate(f, truth, scanImage({ width: raw.width, height: raw.height, data: new Uint8ClampedArray(raw.data.buffer) }, ALL_LEVELS)));
     }
     for (const s of STRENGTHS) groups.push(group(s, rows.filter((r) => r.truth.szene.laminat.staerke === s)));
     const out = ['', `── Laminiert (${DIR}) ──`, '| Stärke | Bilder | Glanz auf Marker / gesättigt | Rätsel erkannt | falsch | unerkannt | davon «?» | Median / Max |', ...groups.map(line)];

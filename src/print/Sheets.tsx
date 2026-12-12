@@ -2,11 +2,11 @@ import { CARD_MARKER, CORNER_MARKERS, LAY_CORNER_MARKERS, levelMarker, puzzleCod
 import type { Level } from '../core/level';
 import { key, type CardKind } from '../core/types';
 import { BoardArt } from '../ui/Board';
-import { CARD_LABEL, ICON } from '../ui/Card';
+import { CARD_COLOR, CARD_LABEL, ICON } from '../ui/Card';
 import { CARD, CARD_GRID, CARD_INSET, CARD_SHEET, CORNER, LEVEL_MARKER, PAGE, TASK_CARD, TASK_MARKER, cornerCenters, layBoardLayout, puzzleLayout, taskCardSlots } from './layout';
 import { Marker } from './Marker';
 
-const COLOR: Record<CardKind, string> = { move: '#118ab2', turnL: '#ff8c42', turnR: '#7b5cd6', pick: '#ef476f', jump: '#06a77d' /* M3d-Platzhalter (Kern): App-Rolle ersetzt */ };
+const COLOR = CARD_COLOR;
 const INK = '#1d1a3a';
 
 function Page({ children, label }: { children: preact.ComponentChildren; label: string }) {
@@ -85,13 +85,17 @@ export function PuzzleSheet({ level }: { level: Level }) {
       </svg>
 
       <text x={L.legend.x} y={L.legend.y} font-size="4" font-weight="800" fill={INK}>Diese Karten darfst du legen:</text>
-      {def.cards.map((k, i) => (
-        <g key={k}>
-          <rect x={L.legend.x + i * 18} y={L.legend.y + 3} width="15" height="15" rx="2" fill={COLOR[k]} />
-          <svg x={L.legend.x + i * 18 + 2.5} y={L.legend.y + 5.5} width="10" height="10" viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">{ICON[k]}</svg>
-          <text x={L.legend.x + i * 18 + 7.5} y={L.legend.y + 22} text-anchor="middle" font-size="3.2" fill={INK}>{CARD_LABEL[k]}</text>
-        </g>
-      ))}
+      {def.cards.map((k, i) => {
+        // Bis 4 Karten 18 mm Abstand; mit 5 Karten (ab Welt 2) enger, damit nichts in den Rätselmarker ragt
+        const step = Math.min(18, (L.legend.w - 1) / def.cards.length), s = Math.min(15, step - 2.6), x = L.legend.x + i * step;
+        return (
+          <g key={k}>
+            <rect x={x} y={L.legend.y + 3} width={s} height={s} rx="2" fill={COLOR[k]} />
+            <svg x={x + s / 6} y={L.legend.y + 3 + s / 6} width={(s * 2) / 3} height={(s * 2) / 3} viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">{ICON[k]}</svg>
+            <text x={x + s / 2} y={L.legend.y + 22} text-anchor="middle" font-size="3.2" fill={INK}>{CARD_LABEL[k]}</text>
+          </g>
+        );
+      })}
       <text x={L.legend.x} y={L.legend.y + 32} font-size="3.6" fill={INK}>Beste Lösung: {def.best} Karten. Schaffst du das?</text>
       <Marker id={levelMarker(def.id)} x={L.levelMarker.x} y={L.levelMarker.y} size={LEVEL_MARKER} />
       <text x={L.levelMarker.x + LEVEL_MARKER / 2} y={L.levelMarker.y + LEVEL_MARKER + 5} text-anchor="middle" font-size="3" fill="#77738f">Rätsel {code}</text>

@@ -7,7 +7,7 @@ import { puzzleCode } from '../src/core/codes';
 import type { CardKind } from '../src/core/types';
 import { CARD_LABEL } from '../src/ui/Card';
 import { ergebnis, KORPUS, scannerLiefert, waehleFoto } from './helfer/foto';
-import { INTRO_KEY, frisch, ohneEinfuehrung } from './helfer/spiel';
+import { INTRO_JUMP_KEY, INTRO_KEY, frisch, ohneEinfuehrung } from './helfer/spiel';
 
 /**
  * Prüfung M3 (Rolle qualitaet-test): K1–K9 mit echter Erkennung, Fake-Kamera (Chromium) und Grenzfällen.
@@ -103,15 +103,16 @@ async function ausschnitt(page: Page, name: string, x: number, y: number, w: num
 }
 
 /** Seite passt ohne Scrollen; alle sichtbaren Knöpfe im Bild und mindestens 44 px. */
-async function passt(page: Page, was: string) {
+/** `scrollen`: senkrecht scrollen erlaubt (Weltkarte ab Welt 2); dann zählt nur die Breite und die Grösse der Knöpfe. */
+async function passt(page: Page, was: string, scrollen = false) {
   const m = await page.evaluate(() => ({ sh: document.scrollingElement!.scrollHeight, sw: document.scrollingElement!.scrollWidth, ih: innerHeight, iw: innerWidth }));
-  expect(m.sh, `${was}: Höhe`).toBeLessThanOrEqual(m.ih + 1);
+  if (!scrollen) expect(m.sh, `${was}: Höhe`).toBeLessThanOrEqual(m.ih + 1);
   expect(m.sw, `${was}: Breite`).toBeLessThanOrEqual(m.iw + 1);
   for (const b of await page.getByRole('button').all()) {
     if (!(await b.isVisible())) continue;
     const box = (await b.boundingBox())!, name = (await b.getAttribute('aria-label')) ?? (await b.innerText());
     expect(Math.min(box.width, box.height), `${was}: ${name} Grösse`).toBeGreaterThanOrEqual(44);
-    expect(box.y + box.height, `${was}: ${name} unten im Bild`).toBeLessThanOrEqual(m.ih + 1);
+    if (!scrollen) expect(box.y + box.height, `${was}: ${name} unten im Bild`).toBeLessThanOrEqual(m.ih + 1);
     expect(box.x + box.width, `${was}: ${name} rechts im Bild`).toBeLessThanOrEqual(m.iw + 1);
   }
 }
@@ -334,7 +335,7 @@ test('K8: «Foto auswählen» ohne Netzwerkverkehr nach aussen; Foto nicht gespe
   const nachher = await speicher();
   expect(req.filter((r) => !r.includes('//localhost:4173/'))).toEqual([]);
   expect(req.filter((r) => !r.startsWith('GET '))).toEqual([]);
-  expect(nachher.ls).toEqual([INTRO_KEY, 'logikarte.progress.v1'].filter((k) => nachher.ls.includes(k)).sort()); // höchstens Fortschritt und Merker der Einführung
+  expect(nachher.ls).toEqual([INTRO_JUMP_KEY, INTRO_KEY, 'logikarte.progress.v1'].filter((k) => nachher.ls.includes(k)).sort()); // höchstens Fortschritt und Merker der Einführungen
   expect(nachher.ls.length).toBeLessThanOrEqual(vorher.ls.length + 1);
   expect(nachher.ss).toBe(vorher.ss);
   expect(nachher.idb).toEqual(vorher.idb);
@@ -472,7 +473,10 @@ test('K7: Druckansicht nennt A4 Hochformat (Standard), Originalgrösse und «An 
 });
 
 test('Layout ohne Scrollen, Touch-Ziele ≥ 44 px: Weltkarte, Rätsel mit Foto-Knopf, Bestätigung 1-5 (13 Felder) mit Fehlerzustand', async ({ page }) => {
-  await passt(page, 'Weltkarte');
+  // Weltkarte mit zwei Welten darf scrollen; Foto, Anleitung und das empfohlene Rätsel sind ohne Scrollen sichtbar
+  await passt(page, 'Weltkarte', true);
+  for (const b of [page.getByRole('button', { name: 'Foto', exact: true }), page.getByRole('button', { name: 'Anleitung', exact: true }), page.getByRole('button', { name: /als Nächstes$/ })])
+    await expect(b).toBeInViewport();
   await foto(page, 'weltkarte');
   await page.getByRole('button', { name: /^Rätsel 1-5:/ }).click();
   await passt(page, 'Rätsel 1-5');

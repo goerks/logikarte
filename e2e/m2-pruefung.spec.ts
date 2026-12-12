@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { WORLD1 } from '../src/content/world1';
+import { ALL_LEVELS } from '../src/content/worlds';
 import { CARD_MARKER, CORNER_MARKERS, decodeGrid, levelMarker, puzzleCode } from '../src/core/codes';
 import { CARD, CARD_GRID, CORNER, LEVEL_MARKER, SLOT } from '../src/print/layout';
 import { CARD_LABEL } from '../src/ui/Card';
@@ -12,7 +13,7 @@ import { frisch, lege } from './helfer/spiel';
  */
 const TOL = 0.5; // K7: ±0.5 mm
 /** «Alles drucken» ab M3c: Aufgabenbogen (6 pro Blatt), Legeblatt, Kartenbogen. */
-const BLAETTER = Math.ceil(WORLD1.length / 6) + 2;
+const BLAETTER = Math.ceil(ALL_LEVELS.length / 6) + 2;
 const DIRS: Record<string, number> = { E: 0, S: 90, W: 180, N: 270 };
 
 async function druckvorschau(page: Page, knopf: string | RegExp, adresse = './#drucken') {
@@ -59,12 +60,13 @@ test.describe('K1 Drucken', () => {
     await expect(page.locator('.printroot svg.sheet')).toHaveAttribute('aria-label', 'Kartenbogen');
     await expect.poll(() => page.evaluate(() => (window as unknown as { __prints: number }).__prints)).toBe(1);
     // ab M3c: Aufgabenbogen und Legeblatt statt Rätselblätter
-    for (const [knopf, blatt] of [['Aufgabenbogen drucken', 'Aufgabenbogen 1'], ['Legeblatt drucken', 'Legeblatt']]) {
+    // Aufgabenbogen: alle Aufgaben, 6 pro Blatt (ab Welt 2 zwei Blätter)
+    for (const [knopf, blatt, n] of [['Aufgabenbogen drucken', 'Aufgabenbogen 1', Math.ceil(ALL_LEVELS.length / 6)], ['Legeblatt drucken', 'Legeblatt', 1]] as const) {
       await page.emulateMedia({ media: 'screen' });
       await page.getByRole('button', { name: knopf }).click();
       await page.emulateMedia({ media: 'print' });
-      await expect(page.locator('.printroot .page')).toHaveCount(1);
-      await expect(page.locator('.printroot svg.sheet')).toHaveAttribute('aria-label', blatt);
+      await expect(page.locator('.printroot .page')).toHaveCount(n);
+      await expect(page.locator('.printroot svg.sheet').first()).toHaveAttribute('aria-label', blatt);
     }
   });
 
@@ -118,7 +120,7 @@ test.describe('K3/K6/K7 Rätselblätter (alt)', () => {
   test.beforeEach(async ({ page }) => druckvorschau(page, 'Alles drucken', './#drucken/alt'));
 
   test('jedes Blatt: Code, Titel, Aufgabe, erlaubte Karten, Pip in Startrichtung, maxCards Felder', async ({ page }) => {
-    for (const def of WORLD1) {
+    for (const def of ALL_LEVELS) {
       const code = puzzleCode(def.id);
       const sheet = page.getByRole('img', { name: `Rätselblatt ${code}` });
       await expect(sheet.locator('.pcode')).toHaveText(code);
@@ -150,7 +152,7 @@ test.describe('K3/K6/K7 Rätselblätter (alt)', () => {
 
   test('alle gedruckten Marker lassen sich in jeder Drehung zurücklesen und sind eindeutig', async ({ page }) => {
     const markers = await leseMarker(page);
-    expect(markers.length).toBe(36 + WORLD1.length * 5);
+    expect(markers.length).toBe(36 + ALL_LEVELS.length * 5);
     for (const m of markers) {
       let g = m.grid;
       for (let r = 0; r < 4; r++) {
@@ -159,18 +161,18 @@ test.describe('K3/K6/K7 Rätselblätter (alt)', () => {
       }
     }
     const levelIds = markers.filter((m) => m.id >= 32).map((m) => m.id);
-    expect(levelIds).toEqual(WORLD1.map((d) => levelMarker(d.id)));
+    expect(levelIds).toEqual(ALL_LEVELS.map((d) => levelMarker(d.id)));
   });
 });
 
 test.describe('K4/K5 Code in der App', () => {
   test('derselbe Code auf Weltkarte, im Rätselkopf und per Direktlink für jedes Rätsel', async ({ page }) => {
     await frisch(page);
-    for (const def of WORLD1) {
+    for (const def of ALL_LEVELS) {
       const code = puzzleCode(def.id);
       await expect(page.getByRole('button', { name: new RegExp(`^Rätsel ${code}:`) })).toHaveText(code);
     }
-    for (const def of WORLD1) {
+    for (const def of ALL_LEVELS) {
       const code = puzzleCode(def.id);
       await oeffne(page, def.id);
       await expect(page.locator('.codebadge')).toHaveText(`Rätsel ${code}`);
@@ -283,7 +285,7 @@ test.describe('Grenzfälle', () => {
 
   test('«Los» ist bei leerer und voller Leiste ohne Scrollen erreichbar', async ({ page }) => {
     const vh = page.viewportSize()!.height;
-    for (const def of WORLD1) {
+    for (const def of ALL_LEVELS) {
       await oeffne(page, def.id);
       await lege(page, 'F'.repeat(def.maxCards));
       const box = (await page.getByRole('button', { name: 'Los' }).boundingBox())!;

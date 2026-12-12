@@ -4,15 +4,15 @@ import { fromCode } from '../core/cards';
 import { parseLevel } from '../core/level';
 import { saveIntroStep } from '../store/intro';
 import type { CardKind } from '../core/types';
-import { BoardArt } from './Board';
-import { Card, ICON } from './Card';
+import { BoardArt, Splash } from './Board';
+import { Card, CARD_COLOR, ICON } from './Card';
 import { IconBack, IconPlay, IconSpeak } from './icons';
 import { LevelScreen } from './LevelScreen';
 import { Pip } from './Pip';
 import { canSpeak, speak } from './speak';
 
 const KINDS: CardKind[] = ['move', 'turnL', 'turnR', 'pick'];
-const COLOR: Record<CardKind, string> = { move: '#118ab2', turnL: '#ff8c42', turnR: '#7b5cd6', pick: '#ef476f', jump: '#06a77d' /* M3d-Platzhalter (Kern): App-Rolle ersetzt */ };
+const COLOR = CARD_COLOR;
 
 /** Bild 1: Pip auf der Wiese, ein Feld Weg, dann der Stern. */
 function ArtPip() {
@@ -108,12 +108,78 @@ function ArtDone() {
   );
 }
 
-const ART: Record<IntroArt, () => preact.JSX.Element> = { pip: ArtPip, cards: ArtCards, bar: ArtBar, table: ArtTable, jump: ArtPip, land: ArtPip /* M3d-Platzhalter (Kern): App-Rolle ersetzt */ };
+/** Kleines Bild-Spielfeld (eine Reihe) aus einem Raster, Pip blickt nach Osten. */
+function useRow(row: string) {
+  return useMemo(() => parseLevel({ id: 'bild', title: '', story: '', grid: [row], dir: 'E', cards: [], maxCards: 1, best: 0, solution: '' }), [row]);
+}
+
+/** Gestrichelter Bogenpfeil von Feld 0 nach Feld 2 (über Feld 1). */
+function Arc() {
+  return (
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M62 22Q150-62 236 18" stroke="#fff" stroke-width="14" />
+      <path d="M228-7l8 25-25-6" stroke="#fff" stroke-width="14" />
+      <path d="M62 22Q150-62 236 18" stroke="#1d1a3a" stroke-width="6" stroke-dasharray="10 9" />
+      <path d="M228-7l8 25-25-6" stroke="#1d1a3a" stroke-width="6" />
+    </g>
+  );
+}
+
+/** Pip als «Geist» dort, wo er landet. */
+const Ghost = ({ x }: { x: number }) => <g transform={`translate(${x * 100 + 50} 50)`} opacity=".6"><Pip /></g>;
+
+/** Hüpfen 1: Hüpf-Karte, daneben springt Pip im Bogen über einen Stein und über Wasser auf die Wiese. */
+function ArtJump() {
+  const rock = useRow('S#.G'), water = useRow('S~.G');
+  const row = (level: typeof rock, y: number) => (
+    <g transform={`translate(0 ${y})`}>
+      <BoardArt level={level} pip={{ x: 0, y: 0, angle: 0 }} items={new Set()} mood="idle" hints={false} />
+      <Ghost x={2} />
+      <Arc />
+    </g>
+  );
+  return (
+    <div class="art jumpart" aria-hidden="true">
+      <span class="bigcard"><Card kind="jump" /></span>
+      <svg viewBox="-12 -40 424 302" class="jumprows">{row(rock, 0)}{row(water, 150)}</svg>
+    </div>
+  );
+}
+
+/** Hüpfen 2: links Platsch im Wasser (falsch), rechts Sprung über den Apfel, der Apfel bleibt liegen (geht). */
+function ArtLand() {
+  const wet = useRow('S.~G'), apple = useRow('Sa.G');
+  const mark = (ok: boolean) => ok
+    ? <g transform="translate(200 150)"><circle r="26" fill="#06a77d" /><path d="M-12 0l8 9 15-17" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round" /></g>
+    : <g transform="translate(200 150)"><circle r="26" fill="#e23b3b" /><path d="M-9-9 9 9M9-9-9 9" stroke="#fff" stroke-width="7" stroke-linecap="round" /></g>;
+  return (
+    <div class="art landart" aria-hidden="true">
+      <svg viewBox="-12 -64 424 244">
+        <BoardArt level={wet} pip={{ x: 0, y: 0, angle: 0 }} items={new Set()} mood="idle" hints={false} />
+        <Arc />
+        <Splash at={{ x: 2, y: 0 }} />
+        <circle cx="250" cy="50" r="46" fill="none" stroke="#e23b3b" stroke-width="7" />
+        <text x="330" y="-28" text-anchor="middle" font-family="Fredoka, Nunito, sans-serif" font-weight="600" font-size="30" fill="#1d1a3a" stroke="#fff" stroke-width="6" paint-order="stroke">platsch!</text>
+        {mark(false)}
+      </svg>
+      <svg viewBox="-12 -64 424 244">
+        <BoardArt level={apple} pip={{ x: 0, y: 0, angle: 0 }} items={new Set(['1,0'])} mood="idle" hints={false} />
+        <Ghost x={2} />
+        <Arc />
+        {mark(true)}
+      </svg>
+    </div>
+  );
+}
+
+const ART: Record<IntroArt, () => preact.JSX.Element> = { pip: ArtPip, cards: ArtCards, bar: ArtBar, table: ArtTable, jump: ArtJump, land: ArtLand };
 
 interface Props {
   intro: Intro;
   /** Schritt beim Öffnen (z.B. nach Neuladen aus der Sitzung). */
   start?: number;
+  /** Knopf am Ende (Vorgabe «Zur Weltkarte»; bei der Einführung einer Welt geht es ins Rätsel). */
+  doneLabel?: string;
   onDone(): void;
 }
 
@@ -121,7 +187,7 @@ interface Props {
  * Einführung (beim ersten Start und über «Anleitung» auf der Weltkarte):
  * Bilderseiten, geführte Übungen, Abschluss. Jederzeit «Überspringen». Inhalt kommt als Daten (src/content/tutorial.ts).
  */
-export function IntroScreen({ intro, start = 0, onDone }: Props) {
+export function IntroScreen({ intro, start = 0, doneLabel = 'Zur Weltkarte', onDone }: Props) {
   const { pages, exercises } = intro;
   const levels = useMemo(() => exercises.map((e) => parseLevel(e.level)), [intro]);
   const total = pages.length + exercises.length + 1;
@@ -170,7 +236,7 @@ export function IntroScreen({ intro, start = 0, onDone }: Props) {
             {canSpeak && <button class="round soft" onClick={() => speak(text)} aria-label="Vorlesen"><IconSpeak /></button>}
           </div>
           {done
-            ? <button class="go" onClick={onDone}>Zur Weltkarte <IconPlay /></button>
+            ? <button class="go" onClick={onDone}>{doneLabel} <IconPlay /></button>
             : <button class="go" onClick={next}>Weiter <IconPlay /></button>}
         </div>
       </main>

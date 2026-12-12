@@ -40,8 +40,8 @@ export async function waehleFoto(page: Page, file: string | typeof PNG_1X1 = PNG
   await page.locator('input[type=file]').setInputFiles(file);
 }
 
-const CODE: Record<string, CardKind> = { F: 'move', L: 'turnL', R: 'turnR', P: 'pick' };
-const KINDS = ['move', 'turnL', 'turnR', 'pick'];
+const CODE: Record<string, CardKind> = { F: 'move', L: 'turnL', R: 'turnR', P: 'pick', J: 'jump' };
+const KINDS = ['move', 'turnL', 'turnR', 'pick', 'jump'];
 
 /** Erwartete Felder aus einer Korpus-JSON lesen (tolerant gegenüber der Form). */
 function leseFelder(raw: unknown): Slot[] | null {

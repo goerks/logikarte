@@ -211,7 +211,7 @@ const SOFT_CACHE = new Map<string, number[]>();
  * Weiches Lesen für stark unscharfe Marker: Statt jede Zelle hart schwarz/weiss zu entscheiden, wird das
  * gemessene 10×10-Raster (mit Ruhezone) mit dem erwarteten, gleich unscharf gemachten Muster jedes in Frage
  * kommenden Markers verglichen (lineare Anpassung Helligkeit/Kontrast, Bestimmtheitsmass R²).
- * Nur für eine kleine Auswahl von Markern (z.B. die vier Karten) und nur mit deutlichem Vorsprung vor dem
+ * Nur für eine kleine Auswahl von Markern (z.B. die Kartenmarker) und nur mit deutlichem Vorsprung vor dem
  * zweitbesten anderen Marker; sonst null. Das Viereck wird wie bei `decodeRefined` leicht variiert.
  */
 export function decodeSoft(img: Gray, q: ArPoint[], ids: number[], opts = { minR2: 0.8, margin: 0.2, step: 0.75 }): (ArMarker & { r2: number; second: number }) | null {
