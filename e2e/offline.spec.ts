@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { WORLD1 } from '../src/content/world1';
-import { lege } from './helfer/spiel';
+import { lege, ohneEinfuehrung } from './helfer/spiel';
 
 /** Die App muss nach dem ersten Laden ohne Internet funktionieren (PWA mit Service Worker). */
 test('nach dem ersten Laden offline startbar und spielbar', async ({ page, context, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright-WebKit unterstützt Service Worker nicht zuverlässig; auf dem iPad manuell prüfen');
+  await ohneEinfuehrung(page);
   await page.goto('./');
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   // Bis der Service Worker die Seite steuert (erstes Laden), einmal neu laden.

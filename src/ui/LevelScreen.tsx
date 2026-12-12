@@ -7,6 +7,8 @@ import { DX, DY, key, type CardKind } from '../core/types';
 import { Board, type Mood, type PipView } from './Board';
 import { Card, CARD_LABEL } from './Card';
 import { IconBack, IconCamera, IconClear, IconPlay, IconRetry, IconSpeak, IconUndo, Stars } from './icons';
+import { Finger } from './Finger';
+import { Pip } from './Pip';
 import { canSpeak, speak } from './speak';
 
 type Phase = 'edit' | 'running' | 'bump' | 'end' | 'limit' | 'win';
@@ -15,6 +17,20 @@ type Done = Extract<Ev, { t: 'done' }>;
 const STEP_MS = 620;
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** Geführter Ablauf (Einführung): Finger und Leuchten zeigen den nächsten Knopf, andere Knöpfe sind gedämpft. */
+export interface Guide {
+  /** Erwartete Kartenfolge; danach kommt «Los». */
+  steps: CardKind[];
+  /** Zusätzlicher Satz vor einem Schritt (Index in steps), z.B. zu links und rechts. */
+  notes?: Partial<Record<number, string>>;
+  /** Jubel nach dem Ziel: Überschrift und Satz. */
+  winTitle: string;
+  winText: string;
+  onSkip(): void;
+}
+
+type Target = { t: 'card'; k: CardKind } | { t: 'slot'; i: number } | { t: 'go' } | null;
+
 interface Props {
   level: Level; index: number; total: number; best: number;
   /** Karten von aussen (z.B. aus dem Foto); ersetzen die Leiste beim Öffnen. */
@@ -22,9 +38,11 @@ interface Props {
   /** Mit initialCards: Pip läuft sofort los. */
   autoRun?: boolean;
   onBack(): void; onNext?: () => void; onWin(stars: number): void; onPhoto?: () => void;
+  /** Nur in der Einführung: geführte Übung statt freies Rätsel (ohne Code, ohne Sterne). */
+  guide?: Guide;
 }
 
-export function LevelScreen({ level, index, total, best, initialCards, autoRun, onBack, onNext, onWin, onPhoto }: Props) {
+export function LevelScreen({ level, index, total, best, initialCards, autoRun, onBack, onNext, onWin, onPhoto, guide }: Props) {
   const def = level.def;
   const startPip = (): PipView => ({ x: level.start.x, y: level.start.y, angle: level.dir * 90 });
   const [cards, setCards] = useState<CardKind[]>([]);
@@ -113,31 +131,68 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
     }
   }, [phase, errAt, bumpEdge, done, missPick, cards.length, def.maxCards]);
 
+  // Geführt: Was ist der nächste Schritt, und was sagt die Sprechblase dazu?
+  const lead = useMemo((): { target: Target; text: string } | null => {
+    if (!guide) return null;
+    if (phase === 'running') return { target: null, text: 'Pip läuft …' };
+    if (phase === 'win') return { target: null, text: `${guide.winTitle} ${guide.winText}` };
+    const { steps } = guide;
+    const fits = cards.length <= steps.length && cards.every((c, i) => c === steps[i]);
+    if (!fits) {
+      // Auf die erste falsche Karte zeigen; jedes Wegnehmen macht die Leiste kürzer, also endet es immer richtig.
+      const i = cards.findIndex((c, j) => c !== steps[j]), want = steps[i];
+      const why = want && want !== cards[i] ? `Hoppla, das ist «${CARD_LABEL[cards[i]]}». Hier braucht Pip «${CARD_LABEL[want]}».` : 'Hoppla, diese Karte braucht Pip nicht.';
+      return { target: { t: 'slot', i }, text: `${why} Tippe die Karte in der Leiste an, dann ist sie weg.` };
+    }
+    const again = phase === 'edit' ? '' : 'Pip braucht noch mehr Karten. ';
+    const i = cards.length;
+    if (i >= steps.length) return { target: { t: 'go' }, text: 'Fertig! Jetzt tippe auf «Los».' };
+    const k = steps[i];
+    const ask = i > 0 && steps[i - 1] === k ? `Tippe noch einmal auf «${CARD_LABEL[k]}».` : `Tippe auf «${CARD_LABEL[k]}».`;
+    const note = guide.notes?.[i];
+    const praise = i > 0 && phase === 'edit' ? 'Gut! ' : '';
+    return { target: { t: 'card', k }, text: again + praise + (note ? `${note} ${ask}` : ask) };
+  }, [guide, phase, cards]);
+  const target = lead?.target ?? null;
+  // Klasse für Knöpfe: geführt leuchtet das Ziel, alles andere ist gedämpft (aber bedienbar).
+  const mark = (is: boolean) => (guide ? (is ? ' target' : ' dim') : '');
+  const isCard = (k: CardKind) => target?.t === 'card' && target.k === k;
+  const showLeft = target?.t === 'card' && (target.k === 'turnL' || target.k === 'turnR');
+
   const slots = Array.from({ length: def.maxCards }, (_, i) => cards[i]);
   const running = phase === 'running';
 
   return (
-    <div class="level">
+    <div class={`level${guide ? ' guided' : ''}`}>
       <header class="bar">
-        <button class="round ghost" onClick={onBack} aria-label="Zur Weltkarte"><IconBack /></button>
-        <span class="codebadge"><span class="sr">Rätsel </span>{puzzleCode(def.id)}</span>
+        {!guide && <button class="round ghost" onClick={onBack} aria-label="Zur Weltkarte"><IconBack /></button>}
+        {!guide && <span class="codebadge"><span class="sr">Rätsel </span>{puzzleCode(def.id)}</span>}
         <div class="title">
-          <small>Rätsel {index + 1} von {total}</small>
+          <small>{guide ? 'Übung' : 'Rätsel'} {index + 1} von {total}</small>
           <h1>{def.title}</h1>
         </div>
-        <Stars n={best} size="s" />
+        {guide ? <button class="skip" onClick={guide.onSkip}>Überspringen</button> : <Stars n={best} size="s" />}
       </header>
 
       <div class="stage">
-        <div class="boardwrap">
+        <div class={`boardwrap${showLeft ? ' showturn' : ''}`}>
           <Board level={level} pip={pip} items={items} mood={mood} />
         </div>
 
         <div class="panel">
-          <div class="story">
-            <p>{def.story}</p>
-            {canSpeak && <button class="round soft" onClick={() => speak(def.story)} aria-label="Vorlesen"><IconSpeak /></button>}
-          </div>
+          {lead
+            ? (
+              <div class="story bubble">
+                <p role="status">{lead.text}</p>
+                {canSpeak && <button class="round soft" onClick={() => speak(lead.text)} aria-label="Vorlesen"><IconSpeak /></button>}
+              </div>
+            )
+            : (
+              <div class="story">
+                <p>{def.story}</p>
+                {canSpeak && <button class="round soft" onClick={() => speak(def.story)} aria-label="Vorlesen"><IconSpeak /></button>}
+              </div>
+            )}
 
           <section class="prog" aria-label="Programmleiste">
             <ol>
@@ -145,38 +200,54 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
                 <li key={i} class={`${i === active ? 'on' : ''} ${i === errAt ? 'err' : ''}`}>
                   <span class="num">{i + 1}</span>
                   {c && (
-                    <button class="slotcard" onClick={() => removeAt(i)} disabled={running}
+                    <button class={`slotcard${target?.t === 'slot' && target.i === i ? ' target' : ''}`} onClick={() => removeAt(i)} disabled={running}
                       aria-label={`Karte ${i + 1}: ${CARD_LABEL[c]}. Antippen zum Wegnehmen`}>
                       <Card kind={c} label={false} />
+                      {target?.t === 'slot' && target.i === i && <Finger />}
                     </button>
                   )}
                 </li>
               ))}
             </ol>
-            <p class={`hint ${phase}`} role="status">{hint}</p>
+            {!guide && <p class={`hint ${phase}`} role="status">{hint}</p>}
           </section>
 
           <section class="palette" aria-label="Karten">
             {def.cards.map((k) => (
-              <button key={k} class="pick" onClick={() => add(k)} disabled={running || cards.length >= def.maxCards}
+              <button key={k} class={`pick${mark(isCard(k))}`} onClick={() => add(k)} disabled={running || cards.length >= def.maxCards}
                 aria-label={`Karte ${CARD_LABEL[k]} legen`}>
                 <Card kind={k} />
+                {isCard(k) && <Finger />}
               </button>
             ))}
           </section>
 
           <div class="controls">
             {onPhoto && <button class="photo small" onClick={onPhoto} disabled={running} aria-label="Foto"><IconCamera /><span aria-hidden="true">Foto</span></button>}
-            <button class="round soft" onClick={() => edit(cards.slice(0, -1))} disabled={running || !cards.length} aria-label="Letzte Karte weg"><IconUndo /></button>
-            <button class="round soft" onClick={() => edit([])} disabled={running || !cards.length} aria-label="Alle Karten weg"><IconClear /></button>
+            <button class={`round soft${mark(false)}`} onClick={() => edit(cards.slice(0, -1))} disabled={running || !cards.length} aria-label="Letzte Karte weg"><IconUndo /></button>
+            <button class={`round soft${mark(false)}`} onClick={() => edit([])} disabled={running || !cards.length} aria-label="Alle Karten weg"><IconClear /></button>
             {phase === 'edit' || phase === 'running'
-              ? <button class="go" onClick={() => play()} disabled={running || !cards.length}><IconPlay /> Los</button>
-              : <button class="go" onClick={phase === 'win' ? () => play() : reset}><IconRetry /> {phase === 'win' ? 'Nochmal' : 'Pip zurück'}</button>}
+              ? <button class={`go${mark(target?.t === 'go')}`} onClick={() => play()} disabled={running || !cards.length}><IconPlay /> Los{target?.t === 'go' && <Finger />}</button>
+              : <button class={`go${mark(false)}`} onClick={phase === 'win' ? () => play() : reset}><IconRetry /> {phase === 'win' ? 'Nochmal' : 'Pip zurück'}</button>}
           </div>
         </div>
       </div>
 
-      {phase === 'win' && (
+      {phase === 'win' && guide && (
+        <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="wintitle">
+          <div class="win cheer">
+            <svg viewBox="-60 -60 120 120" class="cheerpip" aria-hidden="true"><g transform="rotate(-90)"><g class="mood win"><Pip /></g></g></svg>
+            <h2 id="wintitle">{guide.winTitle}</h2>
+            <p>{guide.winText}</p>
+            <div class="row">
+              {canSpeak && <button class="round soft" onClick={() => speak(`${guide.winTitle} ${guide.winText}`)} aria-label="Vorlesen"><IconSpeak /></button>}
+              <button class="go target" onClick={onNext}>Weiter <IconPlay /><Finger /></button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {phase === 'win' && !guide && (
         <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="wintitle">
           <div class="win">
             <Stars n={stars} size="l" />

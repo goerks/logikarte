@@ -203,6 +203,55 @@ svg { display: block; }
 .seen .controls .go.alt { font-size: 22px; }
 @media (prefers-reduced-motion: reduce) { .seenprog li.err .slotcard { animation: none; } }
 
+/* Einführung (M3b): Bildergeschichte und geführte Übungen */
+.intro { height: 100%; display: flex; flex-direction: column; }
+.barspace { width: 52px; flex: none; }
+.skip { flex: none; min-height: 52px; padding: 0 22px; border-radius: 999px; background: rgba(255,255,255,.8); border: 2px solid rgba(29,26,58,.18); font-weight: 800; font-size: 18px; }
+.introdots { display: flex; gap: 8px; flex: none; }
+.introdots i { width: 12px; height: 12px; border-radius: 6px; background: rgba(29,26,58,.18); }
+.introdots i.done { background: rgba(29,26,58,.45); }
+.introdots i.on { width: 30px; background: var(--ink); }
+.introbody { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 56px); align-items: center;
+  padding: clamp(16px, 3vw, 40px) max(4vw, 20px) calc(24px + var(--safe-b)); }
+.artwrap { display: grid; place-items: center; min-height: 0; }
+.art.wide { width: 100%; max-height: calc(100dvh - 200px); }
+.introtext { display: grid; gap: 28px; }
+.story.big { padding: 18px 16px 18px 24px; }
+.story.big p { font: 600 clamp(26px, 3vw, 34px)/1.25 Fredoka, sans-serif; }
+.bubble { border: 3px solid var(--sun); box-shadow: 0 4px 0 #f3e3a0; }
+.guided .bubble p { font: 600 22px/1.3 Fredoka, Nunito, sans-serif; }
+.cards4 { display: grid; grid-template-columns: repeat(4, minmax(0, 120px)); gap: clamp(10px, 2vw, 20px); width: 100%; justify-content: center; }
+.bigcard { display: block; width: 100%; height: clamp(130px, 14vw, 150px); }
+.bigcard .card .lbl { font-size: 20px; }
+.barart { display: grid; gap: 30px; justify-items: center; width: 100%; }
+.prog.mock { width: 100%; max-width: 460px; }
+.prog.mock .slotcard { display: block; }
+.go.fake { flex: none; position: relative; width: 220px; }
+.donepip { width: min(300px, 70%); }
+.introbody.done .introtext { text-align: center; }
+
+.guidelink { display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 20px 0 14px; border-radius: 999px;
+  background: #fff; border: 3px solid var(--ink); font-weight: 800; font-size: 18px; }
+.guidelink svg { width: 28px; height: 28px; }
+
+/* Geführt: Ziel leuchtet mit Finger, andere Knöpfe gedämpft, aber bedienbar */
+.pick.target, .go.target { position: relative; }
+.target { outline: 5px solid var(--sun); outline-offset: 4px; z-index: 1; animation: target 0.9s ease-in-out infinite alternate; }
+@keyframes target { to { outline-offset: 9px; outline-color: rgba(255, 210, 63, .5); } }
+.guided .dim { opacity: .4; }
+.guided .pick.dim:disabled { opacity: .25; }
+.finger { position: absolute; left: 50%; top: 50%; width: 46px; margin-left: -14px; pointer-events: none; z-index: 3;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .3)); animation: poke .8s ease-in-out infinite alternate; }
+.finger svg { width: 100%; height: auto; }
+@keyframes poke { from { transform: translate(7px, 12px); } }
+.showturn .turnhint:first-child circle { stroke: var(--sun); stroke-width: 7; animation: turnpulse .8s ease-in-out infinite alternate; }
+@keyframes turnpulse { to { stroke-width: 2; } }
+.win.cheer .cheerpip { width: 130px; }
+.win.cheer .row { align-items: center; }
+@media (prefers-reduced-motion: reduce) {
+  .target, .finger, .showturn .turnhint:first-child circle, .donepip .mood.win, .cheerpip .mood.win { animation: none; }
+}
+
 @media (max-width: 900px), (orientation: portrait) {
   .board { max-height: 38vh; max-height: 38dvh; }
   /* Hochformat: Leiste und Kartenknöpfe nebeneinander, damit «Los» ohne Scrollen sichtbar bleibt */
@@ -210,4 +259,7 @@ svg { display: block; }
   .story, .controls { grid-column: 1 / -1; }
   .palette { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pick { max-height: none; }
+  /* Einführung hoch: Bild oben, Text darunter */
+  .introbody { grid-template-columns: minmax(0, 1fr); align-content: center; }
+  .art.wide { max-height: 40dvh; }
 }

@@ -253,6 +253,8 @@ test.describe('Grenzfälle', () => {
     page.on('pageerror', (e) => fehler.push(e.message));
     await page.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('verboten', 'SecurityError'); } }); });
     await page.goto('./');
+    // ohne Speicher kommt die Einführung bei jedem Start (M3b); sie lässt sich überspringen
+    await page.getByRole('button', { name: 'Überspringen' }).click();
     await page.getByRole('button', { name: /^Rätsel 1-1:/ }).click();
     await lege(page, 'FFF');
     await page.getByRole('button', { name: 'Los' }).click();

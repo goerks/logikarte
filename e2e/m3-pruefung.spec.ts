@@ -7,7 +7,7 @@ import { puzzleCode } from '../src/core/codes';
 import type { CardKind } from '../src/core/types';
 import { CARD_LABEL } from '../src/ui/Card';
 import { ergebnis, KORPUS, scannerLiefert, waehleFoto } from './helfer/foto';
-import { frisch } from './helfer/spiel';
+import { INTRO_KEY, frisch, ohneEinfuehrung } from './helfer/spiel';
 
 /**
  * Prüfung M3 (Rolle qualitaet-test): K1–K9 mit echter Erkennung, Fake-Kamera (Chromium) und Grenzfällen.
@@ -153,6 +153,7 @@ test.describe('Kamera', () => {
     const page = await ctx.newPage();
     page.on('pageerror', (e) => fehler.push(String(e)));
     await page.addInitScript(SPION);
+    await ohneEinfuehrung(page);
     await page.goto('./');
     return { ctx, page };
   }
@@ -329,7 +330,7 @@ test('K8: «Foto auswählen» ohne Netzwerkverkehr nach aussen; Foto nicht gespe
   const nachher = await speicher();
   expect(req.filter((r) => !r.includes('//localhost:4173/'))).toEqual([]);
   expect(req.filter((r) => !r.startsWith('GET '))).toEqual([]);
-  expect(nachher.ls).toEqual(['logikarte.progress.v1'].filter((k) => nachher.ls.includes(k))); // höchstens der Fortschritt
+  expect(nachher.ls).toEqual([INTRO_KEY, 'logikarte.progress.v1'].filter((k) => nachher.ls.includes(k)).sort()); // höchstens Fortschritt und Merker der Einführung
   expect(nachher.ls.length).toBeLessThanOrEqual(vorher.ls.length + 1);
   expect(nachher.ss).toBe(vorher.ss);
   expect(nachher.idb).toEqual(vorher.idb);

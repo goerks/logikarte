@@ -1,10 +1,10 @@
 import { puzzleCode } from '../core/codes';
 import type { LevelDef } from '../core/level';
 import type { Progress } from '../store/progress';
-import { IconCamera, Stars } from './icons';
+import { IconCamera, IconGuide, Stars } from './icons';
 import { Pip } from './Pip';
 
-export function MapScreen({ levels, progress, onOpen, onPrint, onPhoto }: { levels: LevelDef[]; progress: Progress; onOpen(i: number): void; onPrint(): void; onPhoto(): void }) {
+export function MapScreen({ levels, progress, onOpen, onPrint, onPhoto, onGuide }: { levels: LevelDef[]; progress: Progress; onOpen(i: number): void; onPrint(): void; onPhoto(): void; onGuide(): void }) {
   // Alle Rätsel sind offen (gedruckte Blätter können in beliebiger Reihenfolge gelöst werden);
   // das erste ungelöste ist als nächstes empfohlen.
   const next = levels.findIndex((l) => !(progress[l.id] ?? 0));
@@ -17,6 +17,7 @@ export function MapScreen({ levels, progress, onOpen, onPrint, onPhoto }: { leve
           <p>Lege Karten, und Pip läuft dein Programm ab.</p>
           <div class="herobtns">
             <button class="go photo" onClick={onPhoto}><IconCamera /> Foto</button>
+            <button class="guidelink" onClick={onGuide}><IconGuide /> Anleitung</button>
             <button class="printlink" onClick={onPrint}>Karten und Rätsel ausdrucken</button>
           </div>
         </div>

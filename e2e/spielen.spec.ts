@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { frisch } from './helfer/spiel';
 
 const LABEL: Record<string, string> = { F: 'vor', L: 'links', R: 'rechts', P: 'Apfel' };
 
@@ -6,11 +7,7 @@ async function lege(page: Page, code: string) {
   for (const c of code) await page.getByRole('button', { name: `Karte ${LABEL[c]} legen` }).click();
 }
 
-test.beforeEach(async ({ page }) => {
-  await page.goto('./');
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
-});
+test.beforeEach(async ({ page }) => { await frisch(page); });
 
 test('Weltkarte zeigt Welt 1, alle Rätsel sind offen, 1-1 ist als Nächstes markiert', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Logikarte' })).toBeVisible();

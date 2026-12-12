@@ -2,12 +2,14 @@ import { expect, test } from '@playwright/test';
 import { WORLD1 } from '../src/content/world1';
 import { CARD_MARKER, levelMarker } from '../src/core/codes';
 import { CARD_SHEET } from '../src/print/layout';
+import { ohneEinfuehrung } from './helfer/spiel';
 
 const MM = 96 / 25.4; // CSS-Pixel pro Millimeter
 
 test.describe('Druckmaterial', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => { window.print = () => {}; });
+    await ohneEinfuehrung(page);
     await page.goto('./');
     await page.getByRole('button', { name: 'Karten und Rätsel ausdrucken' }).click();
   });

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { TUTORIAL } from '../content/tutorial';
 import { WORLD1 } from '../content/world1';
 import { cardsToProgram, fromCode } from './cards';
+import { parseLevelId } from './codes';
 import { parseLevel } from './level';
 import { simulate } from './interpreter';
 import { minCards } from './solver';
@@ -9,8 +11,8 @@ import type { Program } from './types';
 const lvl = (grid: string[], dir: 'E' | 'S' | 'W' | 'N' = 'E') =>
   parseLevel({ id: 't', title: '', story: '', grid, dir, cards: [], maxCards: 9, best: 0, solution: '' });
 
-describe('Inhalte Welt 1', () => {
-  for (const def of WORLD1) {
+describe('Inhalte Welt 1 und Übungen der Einführung', () => {
+  for (const def of [...WORLD1, ...TUTORIAL]) {
     const level = parseLevel(def);
     it(`${def.id}: Beispiellösung gewinnt`, () => {
       expect(simulate(level, cardsToProgram(fromCode(def.solution))).result.outcome).toBe('win');
@@ -24,6 +26,16 @@ describe('Inhalte Welt 1', () => {
       for (const c of fromCode(def.solution)) expect(def.cards).toContain(c);
     });
   }
+});
+
+describe('Übungen der Einführung', () => {
+  it('liegen ausserhalb der Welten: eigene IDs, kein Rätselcode', () => {
+    for (const def of TUTORIAL) {
+      expect(def.id).toMatch(/^t-\d\d$/);
+      expect(WORLD1.some((w) => w.id === def.id)).toBe(false);
+      expect(() => parseLevelId(def.id)).toThrow();
+    }
+  });
 });
 
 describe('Interpreter', () => {

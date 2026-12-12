@@ -1,0 +1,169 @@
+import { useMemo, useState } from 'preact/hooks';
+import { TUTORIAL } from '../content/tutorial';
+import { parseLevel } from '../core/level';
+import type { CardKind } from '../core/types';
+import { BoardArt } from './Board';
+import { Card, ICON } from './Card';
+import { Finger } from './Finger';
+import { IconBack, IconPlay, IconSpeak } from './icons';
+import { type Guide, LevelScreen } from './LevelScreen';
+import { Pip } from './Pip';
+import { canSpeak, speak } from './speak';
+
+const KINDS: CardKind[] = ['move', 'turnL', 'turnR', 'pick'];
+const COLOR: Record<CardKind, string> = { move: '#118ab2', turnL: '#ff8c42', turnR: '#7b5cd6', pick: '#ef476f' };
+
+/** Bild 1: Pip auf der Wiese, ein Feld Weg, dann der Stern. */
+function ArtPip() {
+  const level = useMemo(() => parseLevel({ id: 'bild', title: '', story: '', grid: ['S.G'], dir: 'E', cards: [], maxCards: 1, best: 0, solution: '' }), []);
+  return (
+    <svg viewBox="-12 -12 324 124" class="art wide" aria-hidden="true">
+      <BoardArt level={level} pip={{ x: 0, y: 0, angle: 0 }} items={new Set()} mood="idle" hints={false} />
+      <path d="M112 50h66m-14-14 14 14-14 14" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 14" />
+    </svg>
+  );
+}
+
+/** Bild 2: die vier Karten, genau wie im Spiel. */
+function ArtCards() {
+  return <div class="art cards4" aria-hidden="true">{KINDS.map((k) => <span key={k} class="bigcard"><Card kind={k} /></span>)}</div>;
+}
+
+/** Bild 3: Leiste mit zwei Karten, daneben «Los» mit dem Finger. */
+function ArtBar() {
+  const shown: (CardKind | undefined)[] = ['move', 'move', undefined, undefined, undefined];
+  return (
+    <div class="art barart" aria-hidden="true">
+      <div class="prog mock">
+        <ol>
+          {shown.map((c, i) => (
+            <li key={i}><span class="num">{i + 1}</span>{c && <span class="slotcard"><Card kind={c} label={false} /></span>}</li>
+          ))}
+        </ol>
+      </div>
+      <span class="go fake"><IconPlay /> Los<Finger /></span>
+    </div>
+  );
+}
+
+/** Bild 4: Blatt mit Karten auf dem Tisch, darüber das iPad mit Kamera. */
+function ArtTable() {
+  const cell = (x: number, y: number) => <rect key={`${x}-${y}`} x={62 + x * 30} y={44 + y * 30} width="30" height="30" fill={(x + y) % 2 ? '#86cc62' : '#93d56d'} />;
+  const cells = [];
+  for (let y = 0; y < 3; y++) for (let x = 0; x < 5; x++) cells.push(cell(x, y));
+  return (
+    <svg viewBox="0 0 400 260" class="art wide" aria-hidden="true">
+      <rect width="400" height="260" rx="24" fill="#e0b07a" />
+      {[60, 130, 200].map((y) => <path key={y} d={`M0 ${y}H400`} stroke="#c9945c" stroke-width="3" />)}
+      <g transform="rotate(-4 160 130)">
+        <rect x="40" y="26" width="240" height="190" rx="6" fill="#fff" stroke="#cfc7ab" stroke-width="2" />
+        {cells}
+        <polygon points="187,62 191,72 202,72 193,79 197,90 187,83 177,90 181,79 172,72 183,72" fill="#ffd23f" stroke="#1d1a3a" stroke-width="2" />
+        {(['move', 'turnL', 'move', 'pick'] as CardKind[]).map((k, i) => (
+          <g key={i} transform={`translate(${66 + i * 44} 150) rotate(${[-6, 4, -2, 7][i]} 18 22)`}>
+            <rect width="36" height="44" rx="6" fill={COLOR[k]} />
+            <svg x="4" y="6" width="28" height="28" viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">{ICON[k]}</svg>
+          </g>
+        ))}
+      </g>
+      <g transform="rotate(8 330 120)">
+        <rect x="262" y="40" width="124" height="170" rx="18" fill="#1d1a3a" />
+        <rect x="272" y="52" width="104" height="146" rx="8" fill="#2f2b5a" />
+        <circle cx="324" cy="125" r="30" fill="#fff" />
+        <g transform="translate(306 107) scale(1.5)" fill="none" stroke="#1d1a3a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h3L9 4.5h6L16.5 7h3A1.5 1.5 0 0 1 21 8.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z" /><circle cx="12" cy="13.5" r="3.8" />
+        </g>
+      </g>
+    </svg>
+  );
+}
+
+/** Abschluss: Pip auf dem Stern. */
+function ArtDone() {
+  const pts = Array.from({ length: 10 }, (_, i) => {
+    const r = i % 2 ? 26 : 58, a = (Math.PI / 5) * i - Math.PI / 2;
+    return `${(r * Math.cos(a)).toFixed(1)},${(r * Math.sin(a)).toFixed(1)}`;
+  }).join(' ');
+  return (
+    <svg viewBox="-70 -70 140 140" class="art donepip" aria-hidden="true">
+      <circle r="66" fill="#fff5c2" />
+      <polygon points={pts} fill="#ffd23f" stroke="#1d1a3a" stroke-width="4" stroke-linejoin="round" />
+      <g transform="rotate(-90) scale(.8)"><g class="mood win"><Pip apples={1} /></g></g>
+    </svg>
+  );
+}
+
+const PAGES = [
+  { title: 'Pip', text: 'Das ist Pip, der Igel. Pip will zum Stern.', Art: ArtPip },
+  { title: 'Die Karten', text: 'Pip läuft nur, wenn du ihm Karten gibst.', Art: ArtCards },
+  { title: 'Leiste und Los', text: 'Lege Karten in die Leiste. Dann tippe auf Los.', Art: ArtBar },
+  { title: 'Am Tisch', text: 'Am Tisch geht das auch: Karten aufs Blatt legen und mit Foto zeigen.', Art: ArtTable }
+];
+
+/** Geführte Übungen: erwartete Karten und Jubel. */
+const GUIDES: Omit<Guide, 'onSkip'>[] = [
+  { steps: ['move', 'move'], winTitle: 'Super!', winText: 'So einfach ist das.' },
+  {
+    steps: ['move', 'turnL', 'move'],
+    notes: { 0: 'Pip muss abbiegen.', 1: 'Links und rechts sind aus Pips Sicht. Schau auf den orangen Punkt: Dort ist links.' },
+    winTitle: 'Toll!', winText: 'Pip ist abgebogen. Du weisst jetzt, wo links ist.'
+  }
+];
+
+const STEPS = PAGES.length + GUIDES.length + 1;
+
+/**
+ * Einführung beim ersten Start (und über «Anleitung» auf der Weltkarte):
+ * vier Bilderseiten, zwei geführte Übungen, Abschluss. Jederzeit «Überspringen».
+ */
+export function IntroScreen({ onDone }: { onDone(): void }) {
+  const levels = useMemo(() => TUTORIAL.map(parseLevel), []);
+  const [step, setStep] = useState(0);
+  const next = () => setStep((s) => Math.min(s + 1, STEPS - 1));
+
+  const dots = (
+    <span class="introdots" aria-label={`Schritt ${step + 1} von ${STEPS}`}>
+      {Array.from({ length: STEPS }, (_, i) => <i key={i} class={i === step ? 'on' : i < step ? 'done' : ''} />)}
+    </span>
+  );
+
+  if (step >= PAGES.length && step < PAGES.length + GUIDES.length) {
+    const n = step - PAGES.length;
+    return (
+      <LevelScreen key={n} level={levels[n]} index={n} total={GUIDES.length} best={0}
+        guide={{ ...GUIDES[n], onSkip: onDone }} onBack={onDone} onWin={() => {}} onNext={next} />
+    );
+  }
+
+  const done = step === STEPS - 1;
+  const page = PAGES[step];
+  const text = done ? 'Jetzt kannst du es alleine!' : page.text;
+  const Art = done ? ArtDone : page.Art;
+  return (
+    <div class="intro">
+      <header class="bar">
+        {step > 0 && !done
+          ? <button class="round ghost" onClick={() => setStep(step - 1)} aria-label="Zurück"><IconBack /></button>
+          : <span class="barspace" />}
+        <div class="title">
+          <small>Anleitung</small>
+          <h1>{done ? 'Geschafft!' : page.title}</h1>
+        </div>
+        {dots}
+        {!done && <button class="skip" onClick={onDone}>Überspringen</button>}
+      </header>
+      <main class={`introbody${done ? ' done' : ''}`}>
+        <div class="artwrap"><Art /></div>
+        <div class="introtext">
+          <div class="story bubble big">
+            <p>{text}</p>
+            {canSpeak && <button class="round soft" onClick={() => speak(text)} aria-label="Vorlesen"><IconSpeak /></button>}
+          </div>
+          {done
+            ? <button class="go" onClick={onDone}>Zur Weltkarte <IconPlay /></button>
+            : <button class="go" onClick={next}>Weiter <IconPlay /></button>}
+        </div>
+      </main>
+    </div>
+  );
+}
