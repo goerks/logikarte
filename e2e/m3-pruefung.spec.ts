@@ -340,7 +340,8 @@ test('K8: «Foto auswählen» ohne Netzwerkverkehr nach aussen; Foto nicht gespe
   }
 });
 
-test('K8: Erkennung offline (nach dem ersten Laden, Service Worker)', async ({ page, context }) => {
+test('K8: Erkennung offline (nach dem ersten Laden, Service Worker)', async ({ page, context, browserName }) => {
+  test.skip(browserName === 'webkit', 'Playwright-WebKit unterstützt Service Worker nicht zuverlässig; auf dem iPad manuell prüfen');
   await page.goto('./');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();

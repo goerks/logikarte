@@ -9,6 +9,7 @@ export default defineConfig({
     preact(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false, // Registrierung in src/main.tsx, mit Fehlerbehandlung
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Logikarte',
