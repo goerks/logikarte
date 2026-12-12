@@ -102,6 +102,9 @@ Code: `src/scan/` – `scan.ts` (Foto → `ScanResult`), `aruco.ts` (Markersuche
   mit 10 mm Toleranz, und deren Grösse 16 mm × 0.8–1.25 ist (Aufgabenkarte und Legeblatt können mit verschiedenem
   Massstab gedruckt sein). Rätselmarker ausserhalb (Aufgabenkarten neben dem Blatt) werden ignoriert. Zwei
   verschieden gelesene Marker an derselben Stelle (unter 5 mm) gelten als einer (der mit kleinerem Hamming-Abstand).
+  Findet Durchgang 1 keinen, wird das Aufgabenfeld (mit Toleranz) mit 4 px/mm entzerrt und nochmals abgesucht
+  (fünf Schwellen, dann leicht verschobene Vierecke in Markergrösse), nur hart gelesen (Hamming-Abstand ≤ 2);
+  das hilft bei Glanz auf laminierten Aufgabenkarten.
   Keiner → `noTask`, zwei verschiedene → `noLevel`, unbekannt → `unknownLevel`; in allen drei Fällen `levelId` null.
   Die Felder hängen beim Legeblatt nicht vom Rätsel ab und werden trotzdem gelesen (15); die App kann sie dem
   gerade offenen Rätsel zuordnen (`#foto/w1-04`).
@@ -127,6 +130,10 @@ Bericht: `docs/etappen/M3-korpus.md` (`KORPUS_BERICHT=1 npm run korpus` schreibt
   Korpus `test-fotos/legeblatt/` (Seed 20261212, 45 Bilder) zum Einstellen; Prüfsatz
   `test-fotos/legeblatt-pruefsatz/` (Seed 7319, `--hart`, 20 Bilder) nur zum Prüfen. Gleiche Grenzen, im selben
   Test (`npm run korpus`). Bericht `docs/etappen/M3c-korpus.md` (`KORPUS_BERICHT=M3c npm run korpus`).
+- Laminiert (M3c): `node e2e/korpus/erzeuge.mjs --laminiert` (Seed 20261214, 30 Legeblatt-Bilder mit Spiegelungen
+  leicht/mittel/stark) nach `test-fotos/laminiert/`, nie zum Einstellen. Test `src/scan/laminiert.test.ts`: 0 falsche
+  Karten oder Rätsel, bei «leicht» höchstens 2 % unerkannt, sonst nur berichtet. Bericht `docs/etappen/M3c-laminiert.md`
+  (`LAMINIERT_BERICHT=1 npx vitest run src/scan/laminiert.test.ts`).
 
 **Einbindung von js-aruco2:** Die Bibliothek hängt `CV` und `AR` an `this` und exportiert nichts. Im
 Worker-Build ist `this` undefiniert; darum lädt `aruco.ts` den Quelltext mit `?raw` (als Text ins Bundle)

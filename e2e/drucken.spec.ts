@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { WORLD1 } from '../src/content/world1';
 import { CARD_MARKER } from '../src/core/codes';
 import { CARD_SHEET } from '../src/print/layout';
+import { istA4Hoch, pdfSeiten } from './helfer/druck';
 import { ohneEinfuehrung } from './helfer/spiel';
 
 const MM = 96 / 25.4; // CSS-Pixel pro Millimeter
@@ -34,12 +35,14 @@ test.describe('Druckmaterial', () => {
     const pages = page.locator('.printroot .page');
     await expect(pages).toHaveCount(AUFGABENBOGEN + 2);
     for (let i = 0; i < AUFGABENBOGEN + 2; i++) {
+      // Seite A4 hoch, Blatt (297 × 210 mm) gedreht darauf: Rahmen 210 × 297 mm
       const box = await pages.nth(i).locator('svg.sheet').boundingBox();
-      expect(Math.abs(box!.width - 297 * MM)).toBeLessThan(1);
-      expect(Math.abs(box!.height - 210 * MM)).toBeLessThan(1);
+      expect(Math.abs(box!.width - 210 * MM)).toBeLessThan(1);
+      expect(Math.abs(box!.height - 297 * MM)).toBeLessThan(1);
     }
-    const pdf = await page.pdf({ width: '297mm', height: '210mm', printBackground: true });
+    const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
     expect((pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(AUFGABENBOGEN + 2);
+    expect(pdfSeiten(pdf).every(istA4Hoch)).toBe(true);
   });
 
   test('Kartenbogen: richtige Anzahl Karten, je mit ihrem Marker', async ({ page }) => {
@@ -50,9 +53,9 @@ test.describe('Druckmaterial', () => {
       await expect(root.locator(`.pcard[data-card="${kind}"]`)).toHaveCount(count);
       await expect(root.locator(`.pcard[data-card="${kind}"] .marker[data-marker="${CARD_MARKER[kind]}"]`)).toHaveCount(count);
     }
-    // Karte 28 × 36 mm
+    // Karte 28 × 36 mm (gedreht: Höhe auf der Seite = Breite der Karte)
     const card = await root.locator('.pcard').first().boundingBox();
-    expect(Math.abs(card!.width - 27.4 * MM)).toBeLessThan(2);
+    expect(Math.abs(card!.height - 27.4 * MM)).toBeLessThan(2);
   });
 
   test('Aufgabenkarte: Code, Titel, Aufgabe, erlaubte Karten, höchstens N, Rätselmarker', async ({ page }) => {

@@ -1,0 +1,65 @@
+{
+ "blatt": "legeblatt",
+ "levelId": "w1-01",
+ "slots": [
+  "move",
+  "move",
+  "move",
+  "move",
+  "move",
+  null,
+  "move",
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null
+ ],
+ "szene": {
+  "drehung": 77,
+  "neigung": 5,
+  "kamera": 956,
+  "druck": 1,
+  "unschaerfe": 0,
+  "rauschen": 0.063,
+  "jpeg": 71,
+  "pxProMm": 2.97,
+  "schief": [],
+  "verkehrt": [],
+  "daneben": 0,
+  "aufgabe": {
+   "dx": -0.9,
+   "dy": -1.6,
+   "drehung": -2.4,
+   "druck": 1
+  },
+  "aufgabenDaneben": 0,
+  "laminat": {
+   "staerke": "stark",
+   "spiegelungen": [
+    "streifen 95 %",
+    "streifen 95 %",
+    "streifen 91 %"
+   ],
+   "kartenGlanz": 3,
+   "schleier": 0.089,
+   "welleMm": 0.6,
+   "folienrandKarteMm": 1,
+   "getroffen": [
+    "Ecke 1",
+    "Ecke 2",
+    "Aufgabe",
+    "Feld 1",
+    "Feld 3"
+   ],
+   "gesaettigt": [
+    "Ecke 1",
+    "Ecke 2",
+    "Aufgabe"
+   ]
+  }
+ }
+}

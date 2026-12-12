@@ -462,11 +462,11 @@ test('Unbekannte Adresse #foto/w1-99: Sucher wie von der Weltkarte, Zurück zur 
   await expect(page.getByRole('heading', { name: 'Logikarte' })).toBeVisible();
 });
 
-test('K7: Druckansicht nennt A4 quer, Originalgrösse und «An Seite anpassen»', async ({ page }) => {
+test('K7: Druckansicht nennt A4 Hochformat (Standard), Originalgrösse und «An Seite anpassen»', async ({ page }) => {
   await page.goto('./#drucken');
   await page.reload();
   const help = page.locator('.printhelp');
-  await expect(help).toContainText('A4 quer');
+  await expect(help).toContainText('A4, Hochformat (Standard)');
   await expect(help).toContainText('Originalgrösse');
   await expect(help).toContainText('An Seite anpassen');
 });

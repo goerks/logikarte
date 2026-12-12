@@ -29,6 +29,7 @@ const SOFT_IDS = Object.values(CARD_MARKER);
 const SOFT_OPTS = { minR2: 0.75, margin: 0.15, step: 0.75 };
 const CARD_SHEET_MIN = 8;     // so viele Kartenmarker ohne Blatt: wohl der Kartenbogen
 const TASK_FIELD_TOLERANCE = 10; // mm, so weit darf die Mitte des Rätselmarkers ausserhalb des Aufgabenfelds liegen
+const TASK_PX_PER_MM = 4;    // Auflösung des entzerrten Aufgabenfelds (Rätselmarker 16 mm ≈ 64 px)
 const SAME_TASK = 5;          // mm, zwei verschieden gelesene Rätselmarker so nah beieinander = derselbe Marker
 // Probe Legeblatt: so weit (mm) darf jede der 16 Markerecken der Eckmarker von ihrer Sollage abweichen
 const LAY_PROBE = 2.5;
@@ -177,13 +178,14 @@ function scanLayBoard(img: ScanImage, gray: Gray, found: Found[], cornerFound: (
   }
 
   // --- Aufgabe: Rätselmarker im Aufgabenfeld ---
-  const tasks = levelFound
-    .map((fd) => ({ fd, id: (markerMeaning(fd.marker.id) as { id: string }).id, mm: fd.img.map((p) => apply(H!, p)) }))
-    .filter((t) => inTaskField(quadCenter(t.mm)) && taskSized(t.mm))
-    .sort((a, b) => a.fd.marker.hammingDistance - b.fd.marker.hammingDistance || area(b.fd.img) - area(a.fd.img));
-  // Derselbe Marker an derselben Stelle verschieden gelesen: der sicherere zählt
-  const distinct: typeof tasks = [];
-  for (const t of tasks) if (!distinct.some((o) => o.id === t.id || dist(quadCenter(o.mm), quadCenter(t.mm)) < SAME_TASK)) distinct.push(t);
+  let tasks: TaskHit[] = levelFound.map((fd) => ({ id: (markerMeaning(fd.marker.id) as { id: string }).id, mm: fd.img.map((p) => apply(H!, p)), hamming: fd.marker.hammingDistance }));
+  let distinct = distinctTasks(tasks);
+  // Nichts im Feld (z.B. Glanz auf laminierter Karte, wenig Kontrast): Feld entzerrt und vergrössert nochmals absuchen,
+  // nur hart gelesen (Hamming-Abstand ≤ 2), nur Rätselmarker in Grösse und Lage einer Aufgabenkarte
+  if (distinct.length === 0) {
+    tasks = taskPass2(gray, Hinv);
+    distinct = distinctTasks(tasks);
+  }
   const lid = distinct.length === 1 ? distinct[0].id : null;
   const def = lid ? levels.find((l) => l.id === lid) ?? null : null;
   if (distinct.length === 0) warnings.push({ kind: 'noTask' });
@@ -195,6 +197,36 @@ function scanLayBoard(img: ScanImage, gray: Gray, found: Found[], cornerFound: (
   const { reads, outside } = readSlots(img, gray, found, H, Hinv, layBoardLayout().slots);
   if (outside) warnings.push({ kind: 'outsideSlot', count: outside });
   return { levelId: def?.id ?? null, slots: reads, warnings, corners, sheet: 'lay' };
+}
+
+interface TaskHit { id: string; mm: Point[]; hamming: number }
+
+/** Rätselmarker im Aufgabenfeld; derselbe Marker an derselben Stelle verschieden gelesen: der sicherere zählt. */
+function distinctTasks(all: TaskHit[]): TaskHit[] {
+  const tasks = all.filter((t) => inTaskField(quadCenter(t.mm)) && taskSized(t.mm))
+    .sort((a, b) => a.hamming - b.hamming || area(b.mm) - area(a.mm));
+  const out: TaskHit[] = [];
+  for (const t of tasks) if (!out.some((o) => o.id === t.id || dist(quadCenter(o.mm), quadCenter(t.mm)) < SAME_TASK)) out.push(t);
+  return out;
+}
+
+/** Durchgang 2 für die Aufgabe: Aufgabenfeld (mit Toleranz) entzerrt, mehrere Schwellen, dann leicht verschoben gelesen. */
+function taskPass2(gray: Gray, Hinv: Homography): TaskHit[] {
+  const f = layBoardLayout().taskField, t = TASK_FIELD_TOLERANCE, px = TASK_PX_PER_MM;
+  const o: Point = [f.x - t, f.y - t], wMm = f.w + 2 * t, hMm = f.h + 2 * t;
+  const toMm = (c: { x: number; y: number }): Point => [o[0] + (c.x + 0.5) / px, o[1] + (c.y + 0.5) / px];
+  const crop = rectify(gray, Hinv, o, wMm, hMm, px);
+  const hits: TaskHit[] = [], rejected: { x: number; y: number }[][] = [];
+  const take = (m: { id: number; corners: { x: number; y: number }[]; hammingDistance: number } | null) => {
+    const mm = m && markerMeaning(m.id);
+    if (m && mm?.kind === 'level') hits.push({ id: mm.id, mm: m.corners.map(toMm), hamming: m.hammingDistance });
+  };
+  for (const tr of PASS2_TRIES) {
+    for (const m of detectMarkers(crop, { ...tr, minEdge: 24, rejected })) take(m);
+    if (distinctTasks(hits).length) return hits;
+  }
+  for (const q of rejected) if (taskSized(q.map(toMm)) && inTaskField(quadCenter(q.map(toMm)))) take(decodeRefined(crop, q));
+  return hits;
 }
 
 /** Karten den Feldern zuordnen (Durchgang 1 plus Durchgang 2 in leeren Feldern). */

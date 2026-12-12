@@ -9,6 +9,7 @@ import type { CardKind } from '../src/core/types';
 import { CARD, CARD_GRID, CARD_INSET, CARD_SHEET, CORNER, PAGE, TASK_CARD, TASK_MARKER, cornerCenters, layBoardLayout, taskCardSlots, type Rect } from '../src/print/layout';
 import { CARD_LABEL } from '../src/ui/Card';
 import { KORPUS, korpus, waehleFoto } from './helfer/foto';
+import { zurueckDrehen } from './helfer/druck';
 import { frisch, ohneEinfuehrung } from './helfer/spiel';
 
 /**
@@ -54,7 +55,8 @@ function raster(pdf: Buffer): { pages: Gray[]; info: string } {
       const head = b.subarray(0, 40).toString('latin1').split(/\s+/);
       const w = Number(head[1]), h = Number(head[2]);
       const off = b.length - w * h;
-      return { w, h, d: new Uint8Array(b.subarray(off)) };
+      // A4 hoch mit gedrehtem Blatt: zurück ins Querformat, dann gelten die Blatt-Masse (297 × 210 mm)
+      return zurueckDrehen({ w, h, d: new Uint8Array(b.subarray(off)) });
     });
     return { pages, info };
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -99,7 +101,7 @@ async function druckeAlsPdf(page: Page, knopf: string) {
   await page.getByRole('button', { name: knopf }).click();
   await expect(page.locator('.printroot .page').first()).toBeAttached();
   await page.emulateMedia({ media: 'print' });
-  // preferCSSPageSize: so, wie die App es will (@page A4 quer, Rand 0)
+  // preferCSSPageSize: so, wie die App es will (@page A4 hoch, Rand 0, Blatt gedreht)
   const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
   await page.emulateMedia({ media: 'screen' });
   return raster(pdf);
@@ -114,13 +116,13 @@ async function oeffneDruck(page: Page) {
 }
 
 test.describe('Druck im PDF (K1–K3)', () => {
-  test.skip(!HAS_PDFTOPPM, 'pdftoppm fehlt');
+  test.skip(({ browserName }) => browserName !== 'chromium' || !HAS_PDFTOPPM, 'page.pdf gibt es nur in Chromium; Rasterung braucht pdftoppm');
   test.beforeEach(async ({ page }) => oeffneDruck(page));
 
-  test('Aufgabenbogen: eine A4-Seite quer, Rätselmarker 16 mm ±0.5 an TASK_MARKER, lesbar, eindeutig; Schneidlinien', async ({ page }, info) => {
+  test('Aufgabenbogen: eine A4-Seite (hoch, Blatt gedreht), Rätselmarker 16 mm ±0.5 an TASK_MARKER, lesbar, eindeutig; Schneidlinien', async ({ page }, info) => {
     const { pages, info: pi } = await druckeAlsPdf(page, 'Aufgabenbogen drucken');
     expect(pi).toMatch(/Pages:\s+1\b/);
-    expect(pi).toMatch(/Page size:\s+841\.\d+ x 59[45]\.\d+ pts/); // A4 quer
+    expect(pi).toMatch(/Page size:\s+59[45]\.\d+ x 841\.\d+ pts/); // A4 hoch
     const [g] = pages;
     expect(Math.abs(g.w - PAGE.w * PX)).toBeLessThanOrEqual(PX * 0.5);
     const ids: number[] = [], rand: number[] = [];

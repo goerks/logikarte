@@ -18,6 +18,12 @@
 //   Prüfsatz:  node e2e/korpus/erzeuge.mjs --blatt legeblatt --seed 7319 --out test-fotos/legeblatt-pruefsatz --pro-raetsel 3 --hart
 // Ohne --blatt: altes Rätselblatt (Ecken 0–3) aus #drucken/alt.
 //
+// --laminiert (M3c, Frage «laminieren?»): Legeblatt wie oben, aber Blatt, Aufgabenkarte und Karten laminiert:
+// glänzende Spiegelungen (Fenster, Leuchtstoffröhre, Lampe; leicht/mittel/stark, stark bis zur Sättigung),
+// Grauschleier, leichte Farbverschiebung, Folienrand mit Glanzkante, leichte Wölbung, Karten mit Folienrand,
+// eigenen Glanzpunkten und grösserem Schatten. Je ein Drittel leicht, mittel, stark. Nicht zum Einstellen.
+//   node e2e/korpus/erzeuge.mjs --laminiert            (Seed 20261214, 30 Bilder nach test-fotos/laminiert)
+//
 // Fester Zufalls-Seed: Ein zweiter Lauf erzeugt dieselben Bilder.
 // Korpus (zum Entwickeln):  node e2e/korpus/erzeuge.mjs
 // Prüfsatz (nur zum Prüfen, nie zum Einstellen verwenden):
@@ -31,12 +37,13 @@ import { chromium } from 'playwright';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const DIST = join(ROOT, 'node_modules/.korpus-dist'); // eigener Build-Ordner, stört dist/ der anderen nicht
 const arg = (name, def) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : def; };
-const LAY = arg('--blatt', 'raetselblatt') === 'legeblatt';
-const OUT = resolve(ROOT, arg('--out', LAY ? 'test-fotos/legeblatt' : 'test-fotos'));
+const LAM = process.argv.includes('--laminiert');
+const LAY = LAM || arg('--blatt', 'raetselblatt') === 'legeblatt';
+const OUT = resolve(ROOT, arg('--out', LAM ? 'test-fotos/laminiert' : LAY ? 'test-fotos/legeblatt' : 'test-fotos'));
 const PORT = Number(arg('--port', '4174'));
 const W = 1600, H = 1200;
-const SEED = Number(arg('--seed', LAY ? '20261212' : '20261211'));
-const PER_LEVEL = Number(arg('--pro-raetsel', LAY ? '8' : '9'));
+const SEED = Number(arg('--seed', LAM ? '20261214' : LAY ? '20261212' : '20261211'));
+const PER_LEVEL = Number(arg('--pro-raetsel', LAM ? '6' : LAY ? '8' : '9'));
 // Härter (Prüfsatz): stärker geneigt, unschärfer, kleiner im Bild, mehr Rauschen, dunkleres Licht
 const HARD = process.argv.includes('--hart');
 
@@ -171,12 +178,21 @@ function sceneHtml(scene, assets) {
     // Karte um ihren Mittelpunkt drehen; (x, y) = gewünschte linke obere Ecke ohne Drehung
     const cx = x + (CARD.w * scale) / 2, cy = y + (CARD.h * scale) / 2;
     // Schatten als versetztes, halbtransparentes Rechteck (SVG-Filter würden unter 3D-Transformation grob gerastert)
-    return `<g transform="translate(${cx} ${cy}) rotate(${c.rot}) scale(${scale}) translate(${-CARD.w / 2 - a.x} ${-CARD.h / 2 - a.y})">`
-      + `<rect x="${a.x + 0.9}" y="${a.y + 1.1}" width="${CARD.w - 1.2}" height="${CARD.h - 1.2}" rx="2.4" fill="rgba(0,0,0,.22)"/>${a.html}</g>`;
+    const g = `<g transform="translate(${cx} ${cy}) rotate(${c.rot}) scale(${scale}) translate(${-CARD.w / 2 - a.x} ${-CARD.h / 2 - a.y})">`;
+    if (s.lam) {
+      // Laminiert: durchsichtiger Folienrand m (mm) rund um die Karte (leichter Schleier, helle Kante), dicker → grösserer Schatten
+      const m = s.lam.cardMargin;
+      return g + `<rect x="${a.x - m + 1.8}" y="${a.y - m + 2.2}" width="${CARD.w + 2 * m}" height="${CARD.h + 2 * m}" rx="3" fill="rgba(0,0,0,.28)"/>`
+        + `<rect x="${a.x - m}" y="${a.y - m}" width="${CARD.w + 2 * m}" height="${CARD.h + 2 * m}" rx="3" fill="rgba(248,250,252,.25)" stroke="rgba(255,255,255,.95)" stroke-width="0.35"/>${a.html}</g>`;
+    }
+    return g + `<rect x="${a.x + 0.9}" y="${a.y + 1.1}" width="${CARD.w - 1.2}" height="${CARD.h - 1.2}" rx="2.4" fill="rgba(0,0,0,.22)"/>${a.html}</g>`;
   };
   // Aufgabenkarte (ausgeschnitten, weiss, mit leichtem Schatten), (cx, cy) = Kartenmitte
   const taskSvg = (t, cx, cy) => `<g transform="translate(${cx} ${cy}) rotate(${t.rot}) scale(${t.scale}) translate(${-TASK_CARD.w / 2} ${-TASK_CARD.h / 2})">`
-    + `<rect x="0.8" y="1.1" width="${TASK_CARD.w}" height="${TASK_CARD.h}" fill="rgba(0,0,0,.18)"/>`
+    + (s.lam
+      ? `<rect x="-0.3" y="0.2" width="${TASK_CARD.w + 4}" height="${TASK_CARD.h + 4}" rx="3" fill="rgba(0,0,0,.24)"/>`
+        + `<rect x="-2" y="-2" width="${TASK_CARD.w + 4}" height="${TASK_CARD.h + 4}" rx="3" fill="rgba(248,250,252,.25)" stroke="rgba(255,255,255,.95)" stroke-width="0.35"/>`
+      : `<rect x="0.8" y="1.1" width="${TASK_CARD.w}" height="${TASK_CARD.h}" fill="rgba(0,0,0,.18)"/>`)
     + `<rect width="${TASK_CARD.w}" height="${TASK_CARD.h}" fill="#fff" stroke="#e4e2ec" stroke-width="0.2"/>`
     + `<g font-family="Nunito, sans-serif">${assets.tasks[t.id]}</g></g>`;
   let inner = '';
@@ -198,7 +214,9 @@ function sceneHtml(scene, assets) {
   }
   for (const c of s.loose) inner += cardSvg(c, c.x, c.y, 1);
   for (const t of s.extraTasks) inner += taskSvg(t, t.x + TASK_CARD.w / 2, t.y + TASK_CARD.h / 2);
-  const paper = sheet ? `<rect width="${PAGE.w}" height="${PAGE.h}" fill="#fff"/>` : '';
+  // Laminiert: Folie 4 mm über das Papier hinaus, durchsichtig mit heller Kante
+  const foil = sheet && s.lam ? `<rect x="-4" y="-4" width="${PAGE.w + 8}" height="${PAGE.h + 8}" rx="4" fill="rgba(245,247,250,.3)" stroke="rgba(255,255,255,.9)" stroke-width="0.5"/>` : '';
+  const paper = sheet ? `${foil}<rect width="${PAGE.w}" height="${PAGE.h}" fill="#fff"/>` : '';
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE.w} ${PAGE.h}" width="${PAGE.w}" height="${PAGE.h}" style="overflow:visible;position:absolute;left:0;top:0">
     ${paper}${inner}</svg>`;
   return svg;
@@ -239,7 +257,7 @@ function buildFlat({ svg, s, table, FW, FH, PX, MARGIN }) {
 }
 
 /** Flaches Bild → «Foto» (läuft im Browser): Perspektive, Unschärfe, Licht, Rauschen, JPEG. */
-async function photoInPage({ png, FW, FH, PX, MARGIN, Hinv, W, H, s, cover, noiseSeed, maxBytes }) {
+async function photoInPage({ png, FW, FH, PX, MARGIN, Hinv, W, H, s, cover, lam, noiseSeed, maxBytes }) {
   const img = new Image();
   img.src = 'data:image/png;base64,' + png;
   await img.decode();
@@ -260,7 +278,14 @@ async function photoInPage({ png, FW, FH, PX, MARGIN, Hinv, W, H, s, cover, nois
     acc[0] = acc[1] = acc[2] = 0;
     for (const oy of [0.25, 0.75]) for (const ox of [0.25, 0.75]) {
       const X = x + ox, Y = y + oy, z = g * X + h * Y + i;
-      samp(((a * X + b * Y + c) / z + MARGIN) * PX, ((d * X + e * Y + f) / z + MARGIN) * PX);
+      let mx = (a * X + b * Y + c) / z, my = (d * X + e * Y + f) / z;
+      if (lam && mx > -4 && mx < 301 && my > -4 && my < 214) {
+        // Laminiertes Blatt leicht gewellt: weiche Verschiebung um wenige Zehntel- bis gut 1 mm
+        const w = lam.wave;
+        const ux = w.a * Math.sin(mx * w.k1 + w.p1) * Math.cos(my * w.k2 + w.p2), uy = w.a * Math.cos(mx * w.k3 + w.p3) * Math.sin(my * w.k4 + w.p4);
+        mx += ux; my += uy;
+      }
+      samp((mx + MARGIN) * PX, (my + MARGIN) * PX);
     }
     const o = (y * W + x) * 4;
     od[o] = acc[0] / 4; od[o + 1] = acc[1] / 4; od[o + 2] = acc[2] / 4; od[o + 3] = 255;
@@ -293,6 +318,36 @@ async function photoInPage({ png, FW, FH, PX, MARGIN, Hinv, W, H, s, cover, nois
     ctx.filter = 'blur(30px)';
     ctx.fillStyle = `rgba(0,0,0,${o.a})`;
     ctx.beginPath(); ctx.ellipse((o.x / 100) * W, (o.y / 100) * H, (o.w / 200) * W, (o.h / 200) * H, (o.rot * Math.PI) / 180, 0, 2 * Math.PI); ctx.fill();
+    ctx.restore();
+  }
+  if (lam) {
+    // Spiegelung: weicher Hof und Kern, Kern bei «stark» bis Weiss (gesättigt)
+    const glare = (gl) => {
+      const shape = (k) => {
+        ctx.beginPath();
+        if (gl.shape === 'lampe') ctx.ellipse(0, 0, (gl.w / 2) * k, (gl.h / 2) * k, 0, 0, 2 * Math.PI);
+        else ctx.rect((-gl.w / 2) * k, (-gl.h / 2) * k, gl.w * k, gl.h * k);
+      };
+      ctx.save();
+      ctx.translate(gl.x, gl.y); ctx.rotate(gl.rot);
+      ctx.filter = `blur(${gl.blur * 2.5}px)`; ctx.fillStyle = `rgba(255,255,255,${gl.alpha * 0.35})`; shape(1.7); ctx.fill();
+      ctx.filter = `blur(${gl.blur}px)`; ctx.fillStyle = `rgba(255,255,255,${gl.alpha})`; shape(1); ctx.fill();
+      ctx.restore();
+    };
+    ctx.save();
+    ctx.beginPath(); lam.quad.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.clip();
+    // Folie: leichte Farbverschiebung und Grauschleier (weniger Kontrast)
+    ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = lam.tint; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = `rgba(228,230,234,${lam.haze})`; ctx.fillRect(0, 0, W, H);
+    for (const gl of lam.glare) glare(gl);
+    ctx.restore();
+    for (const gl of lam.cardGlare) glare(gl);
+    // Glanzkante am Folienrand
+    const [p, q] = [lam.quad[lam.edge.i], lam.quad[(lam.edge.i + 1) % 4]];
+    const at = (t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+    ctx.save();
+    ctx.filter = 'blur(1px)'; ctx.strokeStyle = `rgba(255,255,255,${lam.edge.alpha})`; ctx.lineWidth = lam.edge.width;
+    ctx.beginPath(); ctx.moveTo(...at(lam.edge.t0)); ctx.lineTo(...at(lam.edge.t1)); ctx.stroke();
     ctx.restore();
   }
   const base = ctx.getImageData(0, 0, W, H);
@@ -370,6 +425,88 @@ function camera(s) {
   return { H: Hm, Hinv: homography(dst, pageCorners), pxPerMm: Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) };
 }
 
+// --- Laminat (nur mit --laminiert) ---
+const STRENGTHS = ['leicht', 'mittel', 'stark'];
+const LAM_PARAMS = {
+  leicht: { n: [1, 1], alpha: [0.25, 0.45], size: 1, haze: [0.02, 0.05], card: 0.1 },
+  mittel: { n: [1, 2], alpha: [0.55, 0.8], size: 1.25, haze: [0.04, 0.08], card: 0.25 },
+  stark: { n: [2, 3], alpha: [0.9, 1], size: 1.6, haze: [0.07, 0.12], card: 0.4 }
+};
+const rotate = ([x, y], deg) => { const a = (deg * Math.PI) / 180; return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]; };
+
+/** Mitten (mm, flache Szene) und Grössen aller Marker im Bild: Ecken, Aufgabenkarte, Karten. */
+function markerPoints(s) {
+  const ps = s.printScale, cx = PAGE.w / 2, cy = PAGE.h / 2, pts = [];
+  [[17, 17], [280, 17], [280, 193], [17, 193]].forEach(([x, y], i) => pts.push({ name: `Ecke ${i}`, mm: [cx + (x - cx) * ps, cy + (y - cy) * ps], size: 14 * ps }));
+  if (s.task) {
+    const fx = TASK_FIELD.x + TASK_FIELD.w / 2, fy = TASK_FIELD.y + TASK_FIELD.h / 2;
+    const tc = [cx + (fx - cx) * ps + s.task.dx, cy + (fy - cy) * ps + s.task.dy];
+    const o = rotate([33.5 * s.task.scale, 36.5 * s.task.scale], s.task.rot);
+    pts.push({ name: 'Aufgabe', mm: [tc[0] + o[0], tc[1] + o[1]], size: 16 * s.task.scale });
+  }
+  for (const c of s.cards) {
+    const r0 = slotRect(c.slot), ks = s.cardScale;
+    const m = [cx + (r0.x + SLOT.w / 2 - cx) * ps + c.dx, cy + (r0.y + SLOT.h / 2 - cy) * ps + c.dy];
+    const o = rotate([0, 12.05 * ks], c.rot);
+    pts.push({ name: `Feld ${c.slot + 1}`, mm: [m[0] + o[0], m[1] + o[1]], size: 8 * ks });
+  }
+  return pts;
+}
+
+/** Laminat-Effekte für ein Bild (eigener Zufall rl, damit die Szene selbst gleich bleibt). */
+function makeLam(rl, strength, cam, s) {
+  const P = LAM_PARAMS[strength], k = cam.pxPerMm;
+  const quad = [[-4, -4], [PAGE.w + 4, -4], [PAGE.w + 4, PAGE.h + 4], [-4, PAGE.h + 4]].map((p) => applyH(cam.H, p));
+  const shapeOf = (shape, f) => shape === 'fenster' ? { w: rl.range(25, 60) * f, h: rl.range(15, 40) * f }
+    : shape === 'streifen' ? { w: rl.range(120, 250) * f, h: rl.range(5, 10) * f } : (() => { const d = rl.range(15, 35) * f; return { w: d, h: d * rl.range(0.7, 1) }; })();
+  const glare = [];
+  for (let n = rl.int(P.n[0], P.n[1]); n > 0; n--) {
+    const shape = rl.pick(['fenster', 'streifen', 'lampe']);
+    const sz = shapeOf(shape, P.size);
+    const [x, y] = applyH(cam.H, [rl.range(0, PAGE.w), rl.range(0, PAGE.h)]);
+    const w = sz.w * k, h = sz.h * k;
+    glare.push({ shape, x, y, w, h, rot: rl.range(0, Math.PI), alpha: rl.range(P.alpha[0], P.alpha[1]), blur: 0.12 * Math.min(w, h) });
+  }
+  // Eigene Glanzpunkte auf laminierten Karten (leicht gewölbt, anders geneigt als das Blatt)
+  const cardGlare = [];
+  const pts = markerPoints(s);
+  for (const pt of pts.filter((p) => p.name.startsWith('Feld') || p.name === 'Aufgabe')) {
+    if (!rl.chance(P.card)) continue;
+    const d = rl.range(6, 14) * k, [x, y] = applyH(cam.H, [pt.mm[0] + rl.range(-6, 6), pt.mm[1] + rl.range(-14, 4)]);
+    cardGlare.push({ shape: 'lampe', x, y, w: d, h: d * rl.range(0.5, 1), rot: rl.range(0, Math.PI), alpha: rl.range(P.alpha[0], P.alpha[1]), blur: 0.15 * d });
+  }
+  const hue = rl.range(0, 360);
+  const lam = {
+    strength, quad, glare, cardGlare,
+    tint: `hsl(${hue} 35% ${rl.range(95, 98)}%)`,
+    haze: rl.range(P.haze[0], P.haze[1]),
+    wave: { a: rl.range(0.3, 1.5), k1: (2 * Math.PI) / rl.range(80, 200), k2: (2 * Math.PI) / rl.range(80, 200), k3: (2 * Math.PI) / rl.range(80, 200), k4: (2 * Math.PI) / rl.range(80, 200), p1: rl.range(0, 6.3), p2: rl.range(0, 6.3), p3: rl.range(0, 6.3), p4: rl.range(0, 6.3) },
+    edge: { i: rl.int(0, 3), t0: rl.range(0, 0.5), t1: rl.range(0.5, 1), alpha: rl.range(0.4, 0.9), width: rl.range(1.5, 3.5) }
+  };
+  // Welche Marker trifft der Glanz? getroffen: Kern überdeckt den Marker mindestens teilweise;
+  // gesättigt: Markermitte im Kern und Deckkraft ≥ 0.9 (dort ist der Marker praktisch weiss)
+  const hit = new Set(), sat = new Set();
+  for (const pt of pts) {
+    const [px, py] = applyH(cam.H, pt.mm), m = (pt.size / 2) * k;
+    for (const gl of [...glare, ...cardGlare]) {
+      const [u, v] = rotate([px - gl.x, py - gl.y], (-gl.rot * 180) / Math.PI);
+      const inside = (mm) => gl.shape === 'lampe' ? (u / (gl.w / 2 + mm)) ** 2 + (v / (gl.h / 2 + mm)) ** 2 <= 1 : Math.abs(u) <= gl.w / 2 + mm && Math.abs(v) <= gl.h / 2 + mm;
+      if (inside(m)) hit.add(pt.name);
+      if (gl.alpha >= 0.9 && inside(0)) sat.add(pt.name);
+    }
+  }
+  lam.info = {
+    staerke: strength,
+    spiegelungen: glare.map((gl) => `${gl.shape} ${Math.round(gl.alpha * 100)} %`),
+    kartenGlanz: cardGlare.length,
+    schleier: Math.round(lam.haze * 1000) / 1000,
+    welleMm: Math.round(lam.wave.a * 10) / 10,
+    folienrandKarteMm: Math.round(s.lam.cardMargin * 10) / 10,
+    getroffen: [...hit], gesaettigt: [...sat]
+  };
+  return lam;
+}
+
 async function main() {
   if (!process.argv.includes('--no-build')) {
     console.log('Baue App …');
@@ -422,8 +559,15 @@ async function main() {
     for (const f of readdirSync(OUT)) if (/\.(jpg|json)$/.test(f)) rmSync(join(OUT, f));
 
     const r = rng(SEED);
+    const rl = rng(SEED + 7); // nur für Laminat-Effekte
     const jobs = [];
-    if (LAY) {
+    if (LAM) {
+      if (!assets.laySheet) throw new Error('Legeblatt fehlt in der Druckansicht (#drucken, data-doc="legeblatt")');
+      let n = 0;
+      for (const def of levelDefs) {
+        for (let k = 0; k < PER_LEVEL; k++) jobs.push({ name: `${def.id}-${String(k + 1).padStart(2, '0')}`, def, kind: 'lay', lam: STRENGTHS[n++ % 3] });
+      }
+    } else if (LAY) {
       if (!assets.laySheet) throw new Error('Legeblatt fehlt in der Druckansicht (#drucken, data-doc="legeblatt")');
       for (const def of levelDefs) {
         if (!assets.tasks[def.id]) throw new Error(`Aufgabenkarte ${def.id} fehlt in der Druckansicht`);
@@ -461,6 +605,8 @@ async function main() {
       for (const t of s.extraTasks) t.id = r.pick(levelDefs.filter((d) => d.id !== s.task?.id)).id;
       const noiseSeed = r.int(1, 2 ** 31);
       const coverHue = r.range(0, 360), coverRot = r.range(0, Math.PI);
+      // Folienrand der laminierten Karten: so knapp bzw. grosszügig wie Eltern schneiden (0.5–2 mm)
+      s.lam = job.lam ? { cardMargin: rl.range(0.5, 2) } : null;
       await page.evaluate(buildFlat, { svg: sceneHtml(s, assets), s, table: TABLES[s.table](s.tableHue), FW, FH, PX, MARGIN });
       await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
       const png = (await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: FW, height: FH } })).toString('base64');
@@ -473,8 +619,9 @@ async function main() {
         const [x, y] = applyH(cam.H, m);
         cover = { x, y, r: 15 * cam.pxPerMm, hue: coverHue, rot: coverRot };
       }
-      const shot = await page.evaluate(photoInPage, { png, FW, FH, PX, MARGIN, Hinv: cam.Hinv, W, H, s, cover, noiseSeed, maxBytes: 245 * 1024 });
-      const file = join(OUT, `${job.name}.jpg`);
+      const lam = job.lam ? makeLam(rl, job.lam, cam, s) : null;
+      const shot = await page.evaluate(photoInPage, { png, FW, FH, PX, MARGIN, Hinv: cam.Hinv, W, H, s, cover, lam, noiseSeed, maxBytes: 245 * 1024 });
+      const file = join(OUT, `${job.name}${job.lam ? '-' + job.lam : ''}.jpg`);
       writeFileSync(file, Buffer.from(shot.jpeg, 'base64'));
       const corner = s.coverCorner != null ? { missingCorner: [s.coverCorner] } : {};
       const truth = job.kind === 'lay'
@@ -490,10 +637,11 @@ async function main() {
         ...(job.kind === 'lay' ? {
           aufgabe: s.task ? { dx: Math.round(s.task.dx * 10) / 10, dy: Math.round(s.task.dy * 10) / 10, drehung: Math.round(s.task.rot * 10) / 10, druck: Math.round(s.task.scale * 100) / 100 } : null,
           aufgabenDaneben: s.extraTasks.length
-        } : {})
+        } : {}),
+        ...(lam ? { laminat: lam.info } : {})
       };
-      writeFileSync(join(OUT, `${job.name}.json`), JSON.stringify(truth, null, 1) + '\n');
-      console.log(`${job.name}.jpg  ${Math.round(statSync(file).size / 1024)} KB  ${JSON.stringify(truth.szene)}`);
+      writeFileSync(file.replace(/\.jpg$/, '.json'), JSON.stringify(truth, null, 1) + '\n');
+      console.log(`${job.name}${job.lam ? '-' + job.lam : ''}.jpg  ${Math.round(statSync(file).size / 1024)} KB  ${JSON.stringify(truth.szene)}`);
     }
     await browser.close();
     const big = readdirSync(OUT).filter((f) => f.endsWith('.jpg') && statSync(join(OUT, f)).size > 250 * 1024);

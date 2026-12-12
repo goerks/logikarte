@@ -2,15 +2,17 @@ import { expect, test, type Page } from '@playwright/test';
 import { WORLD1 } from '../src/content/world1';
 import { CARD_MARKER, LAY_CORNER_MARKERS, decodeGrid, levelMarker, puzzleCode } from '../src/core/codes';
 import { CARD, CORNER, SLOT, TASK_CARD, TASK_MARKER, cornerCenters, layBoardLayout, taskCardSlots } from '../src/print/layout';
+import { MM, blattMass } from './helfer/druck';
 import { ohneEinfuehrung } from './helfer/spiel';
 
 /**
  * M3c: Aufgabenbogen, Legeblatt und Druck-Bildschirm, gemessen im Druckmedium (1 mm = 96/25.4 CSS-Pixel).
+ * Gedruckt wird A4 hoch, das Blatt liegt gedreht darauf; gemessen wird in Blatt-Koordinaten (helfer/druck.ts).
  */
-const MM = 96 / 25.4;
 const TOL = 0.5; // K1: ±0.5 mm
 
 async function oeffne(page: Page) {
+  await blattMass(page);
   await page.addInitScript(() => {
     (window as unknown as { __prints: number }).__prints = 0;
     window.print = () => { (window as unknown as { __prints: number }).__prints++; };
@@ -37,10 +39,8 @@ async function leseMarker(page: Page) {
     const x0 = Number(white.getAttribute('x')) + c, y0 = Number(white.getAttribute('y')) + c;
     const grid = Array.from({ length: 8 }, () => Array(8).fill(false) as boolean[]);
     for (const r of cells) grid[Math.round((Number(r.getAttribute('y')) - y0) / c)][Math.round((Number(r.getAttribute('x')) - x0) / c)] = true;
-    const box = g.querySelector(':scope > g')!.getBoundingClientRect();
-    const sheet = g.closest('svg.sheet')!.getBoundingClientRect();
-    const k = 96 / 25.4;
-    return { id: Number(g.getAttribute('data-marker')), grid, x: (box.x - sheet.x) / k, y: (box.y - sheet.y) / k, w: box.width / k, h: box.height / k };
+    const b = (window as unknown as { __blatt: (e: Element) => { x: number; y: number; w: number; h: number } }).__blatt(g.querySelector(':scope > g')!);
+    return { id: Number(g.getAttribute('data-marker')), grid, ...b };
   }));
 }
 
@@ -83,7 +83,7 @@ test.describe('K3 Druck-Bildschirm', () => {
   test('«Alles drucken» nennt die Gesamtzahl der Blätter; Auswahl bleibt nach erneutem Öffnen', async ({ page }) => {
     await expect(page.getByRole('button', { name: 'Alles drucken · 3 Blätter' })).toBeVisible();
     await expect(page.locator('.printhelp')).toContainText('druckt die gewählten Aufgaben, das Legeblatt und den Kartenbogen: 3 Blätter');
-    await expect(page.locator('.printhelp')).toContainText('Querformat');
+    await expect(page.locator('.printhelp')).toContainText('Hochformat');
     await page.getByRole('button', { name: 'Keine', exact: true }).click();
     await page.getByRole('button', { name: /^Aufgabe 1-2 / }).click();
     await page.getByRole('button', { name: /^Aufgabe 1-3 / }).click();
@@ -101,11 +101,11 @@ test.describe('K3 Druck-Bildschirm', () => {
   test('Schere auf dem Aufgabenbogen mindestens 8 mm vom Blattrand', async ({ page }) => {
     await drucke(page, 'Aufgabenbogen drucken');
     const boxes = await page.locator('.printroot svg.sheet > g[transform*="scale(0.22)"]').evaluateAll((gs) => gs.map((g) => {
-      const b = g.getBoundingClientRect(), s = g.closest('svg.sheet')!.getBoundingClientRect(), k = 96 / 25.4;
-      return { x: (b.x - s.x) / k, y: (b.y - s.y) / k };
+      const b = (window as unknown as { __blatt: (e: Element) => { x: number; y: number; w: number; h: number } }).__blatt(g);
+      return { x: b.x, y: b.y, r: b.x + b.w, b: b.y + b.h };
     }));
     expect(boxes).toHaveLength(2);
-    for (const b of boxes) expect(Math.min(b.x, b.y)).toBeGreaterThanOrEqual(8 - 0.1);
+    for (const b of boxes) expect(Math.min(b.x, b.y, 297 - b.r, 210 - b.b)).toBeGreaterThanOrEqual(8 - 0.1);
   });
 
   test('eine einzelne Aufgabe drucken: Drucker-Knopf an der Kachel ergibt 1 Blatt mit dieser Karte, Auswahl bleibt', async ({ page }) => {
@@ -115,8 +115,9 @@ test.describe('K3 Druck-Bildschirm', () => {
     await expect(page.locator('.printroot .taskcard')).toHaveCount(1);
     await expect(page.locator('.printroot .taskcard')).toHaveAttribute('data-task', 'w1-04');
     await expect.poll(() => page.evaluate(() => (window as unknown as { __prints: number }).__prints)).toBe(1);
+    // Druckinhalt bleibt nach «afterprint» stehen (iOS meldet es bei offenem Dialog, druck-dialog.spec.ts)
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
-    await expect(page.locator('.printroot')).toHaveCount(0);
+    await expect(page.locator('.printroot .taskcard')).toHaveCount(1);
     await expect(page.locator('.pcount')).toHaveText(`${WORLD1.length} Aufgaben · 1 Blatt`);
     await expect(page.locator('.printhelp')).toContainText('Aufgaben drucken ist freiwillig');
   });
@@ -127,17 +128,24 @@ test.describe('K3 Druck-Bildschirm', () => {
       await expect(page.locator('.printroot .page')).toHaveCount(1);
       const sheet = page.locator('.printroot svg.sheet');
       await expect(sheet).toHaveAttribute('aria-label', blatt);
-      const box = await sheet.boundingBox();
-      expect(Math.abs(box!.width / MM - 297)).toBeLessThan(TOL);
-      expect(Math.abs(box!.height / MM - 210)).toBeLessThan(TOL);
+      // A4 hoch: Blatt 297 × 210 mm gedreht, Rahmen auf der Seite 210 × 297 mm, Seite genau so gross
+      const box = await sheet.boundingBox(), seite = await page.locator('.printroot .page').boundingBox();
+      expect(Math.abs(box!.width / MM - 210)).toBeLessThan(TOL);
+      expect(Math.abs(box!.height / MM - 297)).toBeLessThan(TOL);
+      expect(Math.abs(seite!.width / MM - 210)).toBeLessThan(TOL);
+      expect(Math.abs(seite!.height / MM - 297)).toBeLessThan(TOL);
+      expect(Math.abs(box!.x - seite!.x)).toBeLessThan(1);
+      expect(Math.abs(box!.y - seite!.y)).toBeLessThan(1);
     }
   });
 
-  test('Hinweise: A4 quer, 100 %, «An Seite anpassen»; Touch-Ziele ≥ 44 px', async ({ page }) => {
+  test('Hinweise: A4 Hochformat (Standard), 100 %, gedreht, Kartenbogen und Legeblatt gleich; Touch-Ziele ≥ 44 px', async ({ page }) => {
     const help = page.locator('.printhelp');
-    await expect(help).toContainText('A4 quer');
-    await expect(help).toContainText('100 %');
+    await expect(help).toContainText('A4, Hochformat (Standard), Originalgrösse 100 %. Die Blätter sind quer gestaltet und liegen gedreht auf der Seite.');
+    await expect(help).toContainText('Kartenbogen und Legeblatt gleich drucken (beide 100 %), sonst passen die Karten nicht in die Felder.');
     await expect(help).toContainText('An Seite anpassen');
+    await expect(help).not.toContainText('Quer wählen');
+    await expect(help).not.toContainText('Querformat');
     for (const b of await page.getByRole('button').all()) {
       const box = await b.boundingBox();
       expect(box!.height, await b.textContent() ?? '').toBeGreaterThanOrEqual(44);
@@ -151,10 +159,10 @@ test.describe('K1 Aufgabenbogen', () => {
 
   test('Schneidlinien im Raster 99 × 105 mm, Rätselmarker 16 mm an TASK_MARKER, eindeutig und lesbar', async ({ page }) => {
     const lines = await page.locator('.printroot .cutlines line').evaluateAll((ls) => ls.map((l) => {
-      const r = l.getBoundingClientRect(), s = l.closest('svg.sheet')!.getBoundingClientRect();
-      return r.height > r.width ? { v: true, pos: r.x + r.width / 2 - s.x } : { v: false, pos: r.y + r.height / 2 - s.y };
+      const r = (window as unknown as { __blatt: (e: Element) => { x: number; y: number; w: number; h: number } }).__blatt(l);
+      return r.h > r.w ? { v: true, pos: r.x + r.w / 2 } : { v: false, pos: r.y + r.h / 2 };
     }));
-    const xs = lines.filter((l) => l.v).map((l) => l.pos / MM), ys = lines.filter((l) => !l.v).map((l) => l.pos / MM);
+    const xs = lines.filter((l) => l.v).map((l) => l.pos), ys = lines.filter((l) => !l.v).map((l) => l.pos);
     expect(xs).toHaveLength(TASK_CARD.cols - 1);
     expect(ys).toHaveLength(TASK_CARD.rows - 1);
     xs.forEach((x, i) => expect(Math.abs(x - (i + 1) * TASK_CARD.w)).toBeLessThan(TOL));
@@ -205,8 +213,7 @@ test.describe('K2 Legeblatt', () => {
   test('Aufgabenfeld und 15 nummerierte Felder: Raster 29 × 37 mm, sichtbar 28 × 36 mm', async ({ page }) => {
     const L = layBoardLayout();
     const rel = (sel: string) => page.locator(sel).evaluateAll((rs) => rs.map((r) => {
-      const b = r.getBoundingClientRect(), s = r.closest('svg.sheet')!.getBoundingClientRect(), k = 96 / 25.4;
-      return { x: (b.x - s.x) / k, y: (b.y - s.y) / k, w: b.width / k, h: b.height / k };
+      return (window as unknown as { __blatt: (e: Element) => { x: number; y: number; w: number; h: number } }).__blatt(r);
     }));
     const slots = await rel('.printroot .pslot > rect');
     expect(slots).toHaveLength(15);

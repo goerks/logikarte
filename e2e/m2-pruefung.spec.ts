@@ -3,19 +3,20 @@ import { WORLD1 } from '../src/content/world1';
 import { CARD_MARKER, CORNER_MARKERS, decodeGrid, levelMarker, puzzleCode } from '../src/core/codes';
 import { CARD, CARD_GRID, CORNER, LEVEL_MARKER, SLOT } from '../src/print/layout';
 import { CARD_LABEL } from '../src/ui/Card';
+import { blattMass, istA4Hoch, pdfSeiten } from './helfer/druck';
 import { frisch, lege } from './helfer/spiel';
 
 /**
  * Prüfung M2: Ergänzungen zu drucken/durchspielen/offline für K1–K9, gemessen am gedruckten Blatt
  * (Druckmedium, 1 mm = 96/25.4 CSS-Pixel), sowie Grenzfälle aus der QS-Rolle.
  */
-const MM = 96 / 25.4;
 const TOL = 0.5; // K7: ±0.5 mm
 /** «Alles drucken» ab M3c: Aufgabenbogen (6 pro Blatt), Legeblatt, Kartenbogen. */
 const BLAETTER = Math.ceil(WORLD1.length / 6) + 2;
 const DIRS: Record<string, number> = { E: 0, S: 90, W: 180, N: 270 };
 
 async function druckvorschau(page: Page, knopf: string | RegExp, adresse = './#drucken') {
+  await blattMass(page); // Masse in Blatt-Koordinaten, auch wenn das Blatt gedreht auf der A4-Hochformat-Seite liegt
   await page.addInitScript(() => {
     (window as unknown as { __prints: number }).__prints = 0;
     window.print = () => { (window as unknown as { __prints: number }).__prints++; };
@@ -35,8 +36,8 @@ async function leseMarker(page: Page) {
     const x0 = Number(white.getAttribute('x')) + c, y0 = Number(white.getAttribute('y')) + c;
     const grid = Array.from({ length: 8 }, () => Array(8).fill(false) as boolean[]);
     for (const r of cells) grid[Math.round((Number(r.getAttribute('y')) - y0) / c)][Math.round((Number(r.getAttribute('x')) - x0) / c)] = true;
-    const box = g.querySelector(':scope > g')!.getBoundingClientRect();
-    return { id: Number(g.getAttribute('data-marker')), grid, w: box.width, h: box.height };
+    const box = (window as unknown as { __blatt: (e: Element) => { x: number; y: number; w: number; h: number } }).__blatt(g.querySelector(':scope > g')!); // mm
+    return { id: Number(g.getAttribute('data-marker')), grid, w: box.w, h: box.h };
   }));
 }
 
@@ -67,17 +68,12 @@ test.describe('K1 Drucken', () => {
     }
   });
 
-  test('Seitengrösse aus dem CSS ist A4 quer (auch wenn das iPad hochkant gehalten wird)', async ({ page, browserName }) => {
+  test('Seitengrösse aus dem CSS ist A4 hoch (Standard überall), Blätter gedreht darauf', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'PDF-Erzeugung gibt es nur in Chromium; die Seitengrösse wird dort geprüft');
     await druckvorschau(page, 'Alles drucken');
-    const pdf = (await page.pdf({ preferCSSPageSize: true, printBackground: true })).toString('latin1');
-    const boxes = [...pdf.matchAll(/\/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)\s*\]/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    const boxes = pdfSeiten(await page.pdf({ preferCSSPageSize: true, printBackground: true }));
     expect(boxes.length).toBe(BLAETTER);
-    const PT = 72 / 25.4;
-    for (const [w, h] of boxes) {
-      expect(Math.abs(w / PT - 297)).toBeLessThan(1);
-      expect(Math.abs(h / PT - 210)).toBeLessThan(1);
-    }
+    for (const b of boxes) expect(istA4Hoch(b), `Seite ${b.join(' × ')} pt`).toBe(true);
   });
 });
 
@@ -96,23 +92,23 @@ test.describe('K2/K7 Kartenbogen', () => {
       }
     }
     const lines = await root.locator('g[stroke-dasharray] line').evaluateAll((ls) => ls.map((l) => {
-      const r = l.getBoundingClientRect();
-      return { v: r.height > r.width, pos: r.height > r.width ? r.x + r.width / 2 : r.y + r.height / 2 };
+      const r = (window as unknown as { __blatt: (e: Element) => { x: number; y: number; w: number; h: number } }).__blatt(l); // mm, Blatt-Koordinaten
+      return { v: r.h > r.w, pos: r.h > r.w ? r.x + r.w / 2 : r.y + r.h / 2 };
     }));
     const xs = lines.filter((l) => l.v).map((l) => l.pos).sort((a, b) => a - b);
     const ys = lines.filter((l) => !l.v).map((l) => l.pos).sort((a, b) => a - b);
     expect(xs.length).toBe(CARD_GRID.cols + 1);
     expect(ys.length).toBe(CARD_GRID.rows + 1);
-    for (let i = 1; i < xs.length; i++) expect(Math.abs((xs[i] - xs[i - 1]) / MM - CARD.w)).toBeLessThan(TOL);
-    for (let i = 1; i < ys.length; i++) expect(Math.abs((ys[i] - ys[i - 1]) / MM - CARD.h)).toBeLessThan(TOL);
+    for (let i = 1; i < xs.length; i++) expect(Math.abs(xs[i] - xs[i - 1] - CARD.w)).toBeLessThan(TOL);
+    for (let i = 1; i < ys.length; i++) expect(Math.abs(ys[i] - ys[i - 1] - CARD.h)).toBeLessThan(TOL);
   });
 
   test('Prüflineal ist 100 mm lang und Kartenmarker 8.5 mm', async ({ page }) => {
-    const ruler = await page.locator('.printroot .ruler line').first().boundingBox();
-    expect(Math.abs(ruler!.width / MM - 100)).toBeLessThan(TOL);
+    const ruler = await page.locator('.printroot .ruler line').first().evaluate((l) => (window as unknown as { __blatt: (e: Element) => { x: number; y: number; w: number; h: number } }).__blatt(l));
+    expect(Math.abs(ruler.w - 100)).toBeLessThan(TOL);
     for (const m of await leseMarker(page)) {
-      expect(Math.abs(m.w / MM - CARD.marker), `Marker ${m.id}`).toBeLessThan(TOL);
-      expect(Math.abs(m.h / MM - CARD.marker), `Marker ${m.id}`).toBeLessThan(TOL);
+      expect(Math.abs(m.w - CARD.marker), `Marker ${m.id}`).toBeLessThan(TOL);
+      expect(Math.abs(m.h - CARD.marker), `Marker ${m.id}`).toBeLessThan(TOL);
     }
   });
 });
@@ -136,19 +132,19 @@ test.describe('K3/K6/K7 Rätselblätter (alt)', () => {
   });
 
   test('Felder sind kartengross (28 × 36 mm sichtbar, Raster 29 × 37 mm), Marker 14 und 16 mm', async ({ page }) => {
-    const slots = await page.locator('.printroot .pslot rect').evaluateAll((rs) => rs.map((r) => r.getBoundingClientRect()).map((b) => ({ x: b.x, y: b.y, w: b.width, h: b.height })));
+    const slots = await page.locator('.printroot .pslot rect').evaluateAll((rs) => rs.map((r) => (window as unknown as { __blatt: (e: Element) => { x: number; y: number; w: number; h: number } }).__blatt(r)));
     for (const s of slots) {
-      expect(Math.abs(s.w / MM - CARD.w)).toBeLessThan(TOL);
-      expect(Math.abs(s.h / MM - CARD.h)).toBeLessThan(TOL);
+      expect(Math.abs(s.w - CARD.w)).toBeLessThan(TOL);
+      expect(Math.abs(s.h - CARD.h)).toBeLessThan(TOL);
     }
     // Abstand benachbarter Felder auf dem ersten Blatt
-    expect(Math.abs((slots[1].x - slots[0].x) / MM - SLOT.w)).toBeLessThan(TOL);
-    expect(Math.abs((slots[5].y - slots[0].y) / MM - SLOT.h)).toBeLessThan(TOL);
+    expect(Math.abs(slots[1].x - slots[0].x - SLOT.w)).toBeLessThan(TOL);
+    expect(Math.abs(slots[5].y - slots[0].y - SLOT.h)).toBeLessThan(TOL);
     const markers = (await leseMarker(page)).filter((m) => !Object.values(CARD_MARKER).includes(m.id));
     for (const m of markers) {
       const soll = (CORNER_MARKERS as readonly number[]).includes(m.id) ? CORNER.size : LEVEL_MARKER;
-      expect(Math.abs(m.w / MM - soll), `Marker ${m.id}`).toBeLessThan(TOL);
-      expect(Math.abs(m.h / MM - soll), `Marker ${m.id}`).toBeLessThan(TOL);
+      expect(Math.abs(m.w - soll), `Marker ${m.id}`).toBeLessThan(TOL);
+      expect(Math.abs(m.h - soll), `Marker ${m.id}`).toBeLessThan(TOL);
     }
   });
 

@@ -22,17 +22,20 @@ function saveOff(off: string[]) {
   try { localStorage.setItem(STORE_KEY, JSON.stringify({ off })); } catch { /* privater Modus: Auswahl gilt nur jetzt */ }
 }
 
-/** Druck auslösen: Blätter in .printroot rendern, dann window.print(); nach dem Druck wieder weg. */
+/**
+ * Druck auslösen: Blätter in .printroot rendern, dann window.print().
+ * Der Druckinhalt bleibt stehen, bis etwas anderes gewählt wird: iOS meldet «afterprint» schon, während
+ * der Druckdialog noch offen ist; wer dann z.B. die Ausrichtung wechselt, bekäme sonst eine leere Seite.
+ */
 function usePrint() {
-  const [printing, setPrinting] = useState<string[] | null>(null);
+  const [job, setJob] = useState<{ ids: string[]; n: number } | null>(null);
   useEffect(() => {
-    if (!printing) return;
-    const done = () => setPrinting(null);
-    window.addEventListener('afterprint', done);
+    if (!job) return;
     const t = window.setTimeout(() => window.print(), 80);
-    return () => { clearTimeout(t); window.removeEventListener('afterprint', done); };
-  }, [printing]);
-  return [printing, setPrinting] as const;
+    return () => clearTimeout(t);
+  }, [job]);
+  const start = (ids: string[]) => setJob((j) => ({ ids, n: (j?.n ?? 0) + 1 }));
+  return [job?.ids ?? null, start] as const;
 }
 
 function PrintRoot({ docs, ids }: { docs: Doc[]; ids: string[] }) {
@@ -67,7 +70,6 @@ export function PrintScreen({ levels, onBack }: { levels: Level[]; onBack(): voi
   // Eine einzelne Aufgabe direkt drucken (1 Blatt), unabhängig von der Auswahl
   const [single, setSingle] = useState<Level | null>(null);
   const singleDoc: Doc | null = single && { id: 'einzeln', title: `Aufgabe ${puzzleCode(single.def.id)}`, render: () => <TaskSheet levels={[single]} n={1} /> };
-  useEffect(() => { if (!printing) setSingle(null); }, [printing]);
 
   const worlds = [...new Set(levels.map((l) => parseLevelId(l.def.id).world))];
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
@@ -93,7 +95,8 @@ export function PrintScreen({ levels, onBack }: { levels: Level[]; onBack(): voi
           <li><strong>Am Tisch lösen:</strong> Aufgabenkarte ins Feld oben links, Karten der Reihe nach in die Felder des Legeblatts.</li>
           <li><strong>Prüfen:</strong> In der App «Foto» tippen und das Legeblatt fotografieren. Ist die Aufgabe am iPad offen, braucht es keine Aufgabenkarte.</li>
         </ol>
-        <p><strong>So klappt es:</strong> Alle Blätter A4 quer drucken, am besten in Originalgrösse (100 %). Im Druckdialog Querformat («Quer») wählen, falls nötig. «An Seite anpassen» geht auch. Das Lineal auf dem Kartenbogen ist bei 100 % genau 10 cm lang.</p>
+        <p><strong>So klappt es:</strong> A4, Hochformat (Standard), Originalgrösse 100 %. Die Blätter sind quer gestaltet und liegen gedreht auf der Seite. Im Druckdialog muss nichts umgestellt werden. Das Lineal auf dem Kartenbogen ist bei 100 % genau 10 cm lang.</p>
+        <p><strong>Kartenbogen und Legeblatt gleich drucken (beide 100 %),</strong> sonst passen die Karten nicht in die Felder. «An Seite anpassen» geht auch, wenn beide Blätter so gedruckt werden.</p>
         <p><strong>«Alles drucken»</strong> druckt die gewählten Aufgaben, das Legeblatt und den Kartenbogen: {sheets(docs.length)}.</p>
         <p><strong>Fotos bleiben auf dem iPad:</strong> Die App erkennt die Karten direkt auf dem Gerät. Fotos werden weder gespeichert noch verschickt.</p>
       </section>

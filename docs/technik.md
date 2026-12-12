@@ -15,7 +15,8 @@ Fotos verlassen das Gerät nie.
 | M2 | Druckmaterial: Kartenbogen mit Markern, Rätsel-Codes, Pip als Igel | fertig |
 | M3 | Foto und Erkennung: Sucher, Erkennung auf dem Gerät, Bestätigung «Ich sehe N Karten» | fertig, Test mit echten Fotos offen |
 | M3b | Einführung beim ersten Start | fertig |
-| M3c | Aufgabenkarten, Legeblatt, Druck-Bildschirm | in Arbeit |
+| M3c | Aufgabenkarten, Legeblatt, Druck-Bildschirm (A4 hoch, gedrehtes Blatt), Laminat-Test | fertig |
+| M3d | Hüpfkarte und Welt 2 «Am Bach» | geplant |
 | M4–M7 | Design und Klang, Schleifen, Stecksystem, Funktionen und Variablen | offen |
 
 Konzept: [konzept.md](konzept.md) · Codes und Marker: [codes.md](codes.md) · Tests: [testkonzept.md](testkonzept.md) ·

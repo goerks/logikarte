@@ -14,13 +14,20 @@ const los = (page: Page) => page.getByRole('button', { name: 'Los', exact: true 
 
 test.beforeEach(async ({ page }) => { await frisch(page); });
 
-test('K1: Foto auf der Weltkarte öffnet den Sucher; ohne Kamera gibt es «Foto auswählen»; Zurück geht', async ({ page }) => {
+test('K1: Foto auf der Weltkarte öffnet den Sucher; ohne Kamera gibt es «Foto auswählen»; Zurück geht', async ({ page, browserName }) => {
   await page.getByRole('button', { name: 'Foto', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Foto' })).toBeVisible();
   await expect(page).toHaveURL(/#foto$/);
   await expect(page.getByRole('button', { name: 'Foto auswählen', exact: true })).toBeVisible();
-  // Playwright hat keine Kamera: freundliche Meldung statt Sucherbild
-  await expect(page.getByText('Hier gibt es keine Kamera. Du kannst ein Foto auswählen.')).toBeVisible();
+  // Playwright hat keine Kamera: freundliche Meldung statt Sucherbild. Chromium meldet «keine Kamera» (NotFoundError);
+  // Playwright-WebKit lehnt die Kamera ab (NotAllowedError) und bekommt die Meldung «nicht erlaubt» – beide gültig.
+  const keine = 'Hier gibt es keine Kamera. Du kannst ein Foto auswählen.';
+  const verboten = 'Die Kamera ist nicht erlaubt. Erlaube sie in den Einstellungen (Safari → Kamera). Du kannst auch ein Foto auswählen.';
+  if (browserName === 'chromium') await expect(page.getByText(keine)).toBeVisible();
+  else {
+    await expect(page.locator('.nocam p')).toBeVisible();
+    expect([keine, verboten]).toContain((await page.locator('.nocam p').innerText()).trim());
+  }
   for (const b of await page.getByRole('button').all()) {
     const box = await b.boundingBox();
     if (box) expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);

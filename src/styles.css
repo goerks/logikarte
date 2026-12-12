@@ -157,15 +157,19 @@ button.pick:disabled { opacity: .4; }
 /* alte Rätselblätter (#drucken/alt) */
 .print > .docs { padding: 0 max(3vw, 16px); }
 .printroot { display: none; }
-@page { size: A4 landscape; margin: 0; }
+/* A4 hoch ist überall der Standard (Safari auf iPhone/iPad beachtet «landscape» nicht): die quer gestalteten
+   Blätter (297 × 210 mm) liegen um 90° im Uhrzeigersinn gedreht auf der Hochformat-Seite, in Originalgrösse. */
+@page { size: A4 portrait; margin: 0; }
 @media print {
   html, body, #app { height: auto; background: #fff; }
   .print { padding: 0; }
   body > #app > * > :not(.printroot) { display: none !important; }
   .printroot { display: block; }
-  .printroot .page { width: 297mm; height: 210mm; overflow: hidden; break-after: page; page-break-after: always; }
+  .printroot .page { position: relative; width: 210mm; height: 297mm; overflow: hidden; break-after: page; page-break-after: always; }
   .printroot .page:last-child { break-after: auto; page-break-after: auto; }
-  .printroot .page > svg.sheet { display: block; width: 297mm; height: 210mm; }
+  /* Blatt-Punkt (x, y) liegt auf der Seite bei (210 mm − y, x) */
+  .printroot .page > svg.sheet { display: block; position: absolute; top: 0; left: 0; width: 297mm; height: 210mm;
+    transform-origin: 0 0; transform: translateX(210mm) rotate(90deg); }
 }
 .worlddone { font-weight: 800; }
 .maplink { min-height: 44px; padding: 0 16px; font-weight: 800; color: var(--soft); text-decoration: underline; }
