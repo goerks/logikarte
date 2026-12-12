@@ -27,9 +27,14 @@ Nur wenn die Etappe neue Bildschirme, Spielteile oder Druckstücke bringt.
   ausdrücklich zuteilen. Nur eine Rolle startet die volle Playwright-Suite.
 - Nie im gemeinsamen Arbeitsordner den Branch wechseln, solange Rollen arbeiten. Korrekturen an anderen Branches
   (z.B. CI des vorigen PR) in einem eigenen `git worktree` machen.
+- Hotfix auf `main` während einer Etappe: danach `main` in den Etappen-Branch zusammenführen und bei Konflikten
+  (besonders `styles.css`) die ganze Prüfung laufen lassen.
 
 ## 4. Prüfen  (qualitaet-test, review und testspielerin, parallel)
-- Vorher bauen und die App starten: `npm run build && npx vite preview --port 4173` im Hintergrund.
+- Vorher bauen und die App für Testspielerin und Prüfrollen auf Port **4174** starten:
+  `npx vite build --outDir .vorschau && npx vite preview --outDir .vorschau --port 4174` im Hintergrund.
+  Port 4173 gehört Playwright: ein dort laufender alter Server würde wiederverwendet und alte Builds testen.
+  Nach der Prüfung die Vorschau beenden.
 - qualitaet-test und review bekommen nur die Spezifikation und den Diff, nicht deine Einschätzung.
 - testspielerin startet immer als neuer Agent mit leerem Wissen: nur Etappe, App-Adresse und ihr Werkzeug,
   keine Lösungen, keine Spezifikation. Ihr Bericht zählt wie ein Review: «blockiert» muss behoben werden.

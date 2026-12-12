@@ -75,13 +75,13 @@ Keine Schleifen, keine Bedingungen (das bleibt für M5).
 - Erkennung: Kartenmarker 12 = hüpfen (aus dem reservierten Bereich), Scanner, Korpus um Hüpfkarten erweitert, 0 falsche Karten.
 
 ## Akzeptanzkriterien
-- [ ] K1: Interpreter und Löser kennen «hüpfen» und Wasser; Unit-Tests für alle Regelfälle (über Stein, über Wasser, über Apfel, Landung auf Stein/Wasser/Rand).
-- [ ] K2: Welt 2 mit 5 Rätseln, alle vom Löser bestätigt, Schwierigkeit steigend; jedes 2-x braucht die Hüpfkarte für 3 Sterne.
-- [ ] K3: Einführung der Hüpfkarte beim ersten Öffnen von Welt 2, überspringbar, wieder aufrufbar.
-- [ ] K4: Kartenbogen mit Hüpfkarten, Marker eindeutig und lesbar; Aufgabenkarten 2-1 … 2-5 druckbar; A4-Sicherheitsrand-Tests grün.
-- [ ] K5: Foto-Erkennung liest Hüpfkarten; Korpus mit Hüpfkarten: 0 falsche Karten, ≤ 2 % unerkannt.
-- [ ] K6: Bühne zeigt Wasser und Hüpfen verständlich (quer und hoch), `npm run check` grün.
-- [ ] K7: KI-Testspielerin spielt Welt 2 frisch und versteht die Hüpfkarte ohne Hilfe.
+- [x] K1: Interpreter und Löser kennen «hüpfen» und Wasser; Unit-Tests für alle Regelfälle (über Stein, über Wasser, über Apfel, Landung auf Stein/Wasser/Rand).
+- [x] K2: Welt 2 mit 5 Rätseln, alle vom Löser bestätigt, Schwierigkeit steigend; jedes 2-x braucht die Hüpfkarte für 3 Sterne.
+- [x] K3: Einführung der Hüpfkarte beim ersten Öffnen von Welt 2, überspringbar, wieder aufrufbar.
+- [x] K4: Kartenbogen mit Hüpfkarten, Marker eindeutig und lesbar; Aufgabenkarten 2-1 … 2-5 druckbar; A4-Sicherheitsrand-Tests grün.
+- [x] K5: Foto-Erkennung liest Hüpfkarten; Korpus mit Hüpfkarten: 0 falsche Karten, ≤ 2 % unerkannt.
+- [x] K6: Bühne zeigt Wasser und Hüpfen verständlich (quer und hoch), `npm run check` grün.
+- [x] K7: KI-Testspielerin spielt Welt 2 frisch und versteht die Hüpfkarte ohne Hilfe.
 
 ## Ausdrücklich nicht enthalten
 - Schleifen, Bedingungen, Funktionen; Belohnungen; Kartenvorrat pro Rätsel (Backlog B2).

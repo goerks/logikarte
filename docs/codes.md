@@ -83,11 +83,13 @@ Code: `src/scan/` – `scan.ts` (Foto → `ScanResult`), `aruco.ts` (Markersuche
        Abstand unter Kartenmarkern ebenfalls 12 (8/10). Das harte Lesen (≤ 2) bleibt damit gleich sicher.
      - Weiche Muster, ideal und gleich unscharf: R² eines fremden Kartenmarkers höchstens 0.72 (engstes Paar 9/12,
        vorher 8/10 mit 0.69), Vorsprung des richtigen also mindestens 0.28 (vorher 0.31) – gut über 0.15.
-     - Simulation (4000 Marker je Lauf, Gauss-Unschärfe bis σ = 4 bzw. 5.8 px bei 5–7 px pro Zelle, Rauschen,
-       Lichtverlauf, Viereck um bis 3 bzw. 5.5 px verfehlt): 0 falsche weiche Lesungen mit vier und mit fünf
-       Markern. Lag ein fremder Marker vorne, war sein Vorsprung höchstens 0.12 (bei R² ≥ 0.75 höchstens 0.03),
-       also weit unter 0.15. Preis: etwas mehr «nicht erkannt» (normal 9 % statt 8 % der simulierten, sehr
-       unscharfen Marker), weil der Vorsprung im Mittel kleiner wird (Median 0.29 statt 0.31).
+     - Simulation, eingecheckt als Test `src/scan/weich.test.ts` (fester Seed, je Stufe 1600 Marker, 5–7 px pro
+       Zelle, Rauschen, Lichtverlauf, Kontrast; «normal» Gauss-Unschärfe σ bis 4 px und Viereck bis ±3 px verfehlt,
+       «hart» σ bis 5.8 px und bis ±5.5 px): 0 falsche weiche Lesungen. Lag ein fremder Marker vorne (normal 1-mal,
+       hart 20-mal), war sein Vorsprung höchstens 0.05 bzw. 0.03, also weit unter 0.15. «Nicht erkannt»: normal
+       9.1 %, hart 43.4 % (der Test begrenzt nur grob, 20 % bzw. 60 %). Vorab-Vergleich derselben Simulation mit
+       vier Markern (8–11, nicht eingecheckt): ebenfalls 0 falsch, «nicht erkannt» normal etwa 8 % statt 9 %, weil
+       der Vorsprung im Mittel etwas kleiner wird (Median 0.29 statt 0.31).
      - Test: `src/scan/aruco.test.ts` liest alle fünf Kartenmarker in allen Drehungen weich, mit Vorsprung > 0.25.
 7. **Felder:** eine Karte → Karte mit `confidence` (sinkt mit Hamming-Abstand und Abstand zur Feldmitte);
    zwei verschiedene Karten in einem Feld → «?»; nichts lesbar, aber das Feld ist sichtbar belegt → «?»;

@@ -10,6 +10,7 @@ import { FotoScreen } from './FotoScreen';
 import { IntroScreen } from './IntroScreen';
 import { LevelScreen } from './LevelScreen';
 import { MapScreen } from './MapScreen';
+import { CARD_LABEL } from './Card';
 
 /**
  * Ansichten über die Adresse: #anleitung (Grundlagen), #anleitung/huepfen (weitere Einführungen nach `Intro.id`),
@@ -28,6 +29,8 @@ export function App() {
   const [progress, setProgress] = useState<Progress>(loadProgress);
   // Einführungen einer Welt, die in dieser Sitzung fertig oder übersprungen wurden (auch ohne Speicher, privater Modus)
   const [dismissed, setDismissed] = useState<string[]>([]);
+  // Erklärung aus einem Rätsel heraus geöffnet: danach wieder dorthin (statt zur Weltkarte)
+  const [returnTo, setReturnTo] = useState<string | null>(null);
   const [route, setRoute] = useState(() => {
     // Erster Start (kein Fortschritt, Einführung nie gesehen): Einführung statt Weltkarte.
     // Gilt ohne Adresse und bei unbekannter Adresse; Direktlinks wie #w1-03 oder #foto gehen weiterhin direkt.
@@ -56,10 +59,12 @@ export function App() {
   // Einführung fertig oder übersprungen: Adresse ersetzen, damit «Zurück» im Browser nicht wieder hineinführt.
   const leaveIntro = (intro: Intro) => {
     markIntroSeen(intro.id);
-    history.replaceState(null, '', location.pathname + location.search);
-    setRoute('');
+    const back = returnTo ?? '';
+    setReturnTo(null);
+    history.replaceState(null, '', location.pathname + location.search + (back ? `#${back}` : ''));
+    setRoute(back);
   };
-  const openIntro = (intro: Intro) => { saveIntroStep(intro.id, 0); go(introRoute(intro)); };
+  const openIntro = (intro: Intro, from?: string) => { saveIntroStep(intro.id, 0); setReturnTo(from ?? null); go(introRoute(intro)); };
   const win = (id: string, stars: number) => setProgress((p) => {
     const n = { ...p, [id]: Math.max(p[id] ?? 0, stars) };
     saveProgress(n);
@@ -67,7 +72,9 @@ export function App() {
   });
 
   const intro = introOf(route);
-  if (intro) return <IntroScreen key={intro.id} intro={intro} start={loadIntroStep(intro.id)} onDone={() => leaveIntro(intro)} />;
+  const backPlace = returnTo ? PLACES.find((p) => p.id === returnTo) : undefined;
+  if (intro) return <IntroScreen key={intro.id} intro={intro} start={loadIntroStep(intro.id)} onDone={() => leaveIntro(intro)}
+    doneLabel={backPlace ? `Zu Rätsel ${backPlace.world.n}-${backPlace.i + 1}` : undefined} />;
   if (route === 'drucken') return <PrintScreen levels={levels} onBack={() => go('')} />;
   if (route === 'drucken/alt') return <LegacyPrintScreen levels={levels} onBack={() => go('')} />;
   if (route === 'foto' || route.startsWith('foto/')) {
@@ -78,7 +85,7 @@ export function App() {
     );
   }
   const idx = levels.findIndex((l) => l.def.id === route);
-  if (idx < 0) return <MapScreen worlds={WORLDS} progress={progress} onOpen={go} onPrint={() => go('drucken')} onPhoto={() => go('foto')} onGuide={openIntro} />;
+  if (idx < 0) return <MapScreen worlds={WORLDS} progress={progress} onOpen={go} onPrint={() => go('drucken')} onPhoto={() => go('foto')} onGuide={(i) => openIntro(i)} />;
   const level = levels[idx], place = PLACES[idx], world = place.world;
 
   // Erstes Öffnen eines Rätsels einer Welt mit eigener Einführung (Welt 2: Hüpfen): erst die Einführung,
@@ -92,11 +99,28 @@ export function App() {
   const given = incoming?.levelId === level.def.id ? incoming.cards : undefined;
   const last = place.i === world.levels.length - 1;
   const nextWorld = WORLDS[WORLDS.indexOf(world) + 1];
+  // Ende einer Welt: «geschafft» nur, wenn die ganze Welt gelöst ist; «alle Rätsel» nur, wenn wirklich alle gelöst sind
+  const solved = (id: string) => (progress[id] ?? 0) > 0;
+  const open = WORLDS.filter((w) => w.levels.some((l) => !solved(l.id)));
+  let ending: { title: string; text: string } | undefined;
+  if (last) {
+    const worldDone = world.levels.every((l) => solved(l.id));
+    const rest = open.filter((w) => w !== world).map((w) => `Welt ${w.n}`);
+    const waiting = (ws: string[]) => `In ${ws.join(' und in ')} warten noch Rätsel auf dich.`;
+    if (!worldDone) ending = { title: 'Geschafft!', text: waiting([`Welt ${world.n}`, ...rest.filter((r) => r !== `Welt ${world.n}`)]) };
+    else if (nextWorld) ending = { title: `Welt ${world.n} geschafft!`, text: `Weiter geht es in Welt ${nextWorld.n}: «${nextWorld.title}».` };
+    else if (rest.length) ending = { title: `Welt ${world.n} geschafft!`, text: waiting(rest) };
+    else ending = { title: `Welt ${world.n} geschafft!`, text: 'Du hast alle Rätsel gelöst. Pip ist satt und glücklich.' };
+  }
+  // Rätsel einer Welt mit eigener Einführung: kleiner Knopf zurück zur Erklärung der neuen Karte
+  const newCard = world.intro?.exercises[0]?.level.cards.find((k) => !WORLDS[0].levels.some((l) => l.cards.includes(k)));
+  const wi = world.intro;
+  const help = wi && newCard ? { label: `Wie geht ${CARD_LABEL[newCard]}?`, card: newCard, onOpen: () => openIntro(wi, level.def.id) } : undefined;
   return (
     <LevelScreen level={level} index={place.i} total={world.levels.length} best={progress[level.def.id] ?? 0}
       initialCards={given} autoRun={!!given} onPhoto={() => go(`foto/${level.def.id}`)}
       onBack={() => go('')} onWin={(s) => win(level.def.id, s)}
-      worldEnd={last ? { n: world.n, next: nextWorld ? `«${nextWorld.title}»` : undefined } : undefined}
+      ending={ending} help={help}
       onNext={idx + 1 < levels.length ? () => go(levels[idx + 1].def.id) : undefined} />
   );
 }

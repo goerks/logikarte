@@ -48,23 +48,46 @@ test('neues Kind: Einführung, dann alle Welten komplett mit bester Lösung', as
   await expect(page.locator('.codebadge')).toHaveText('Rätsel 2-1');
 });
 
-test('«Weiter» nach dem letzten Rätsel einer Welt führt ins erste der nächsten Welt', async ({ page }) => {
+test('Ende einer Welt: «Welt N geschafft!» nur bei ganzer Welt; «Weiter» führt in die nächste Welt; «alle Rätsel» nur, wenn alle gelöst sind', async ({ page }) => {
   await frisch(page);
-  await page.goto('./#w1-05');
-  await lege(page, WORLD1[4].solution);
-  await page.getByRole('button', { name: 'Los' }).click();
+  const setze = (ids: string[]) => page.evaluate((ids) => localStorage.setItem('logikarte.progress.v1', JSON.stringify(Object.fromEntries(ids.map((id) => [id, 3])))), ids);
+  const loese = async (id: string, code: string) => {
+    await page.goto(`./#${id}`);
+    await page.reload();
+    await lege(page, code);
+    await page.getByRole('button', { name: 'Los' }).click();
+    await expect(page.getByRole('dialog').getByLabel(/von 3 Sternen/)).toBeVisible({ timeout: 12_000 });
+  };
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('heading', { name: 'Welt 1 geschafft!' })).toBeVisible({ timeout: 12_000 });
+
+  // Welt 1 nicht ganz gelöst: kein «Welt 1 geschafft!», sondern Hinweis auf die offenen Rätsel
+  await setze([]);
+  await loese('w1-05', WORLD1[4].solution);
+  await expect(dialog.getByRole('heading', { name: 'Geschafft!' })).toBeVisible();
+  await expect(dialog).toContainText('In Welt 1 und in Welt 2 warten noch Rätsel auf dich.');
+
+  // Welt 1 ganz: «Welt 1 geschafft!», «Weiter» führt nach 2-1
+  await setze(WORLD1.slice(0, 4).map((d) => d.id));
+  await loese('w1-05', WORLD1[4].solution);
+  await expect(dialog.getByRole('heading', { name: 'Welt 1 geschafft!' })).toBeVisible();
   await expect(dialog).toContainText('Weiter geht es in Welt 2: «Am Bach».');
   await dialog.getByRole('button', { name: /Weiter/ }).click();
   await expect(page.locator('.codebadge')).toHaveText('Rätsel 2-1');
   await expect(page).toHaveURL(/#w2-01$/);
-  // letztes Rätsel überhaupt: kein «Weiter», Welt 2 geschafft
-  await page.goto('./#w2-05');
-  await lege(page, WORLD2[4].solution);
-  await page.getByRole('button', { name: 'Los' }).click();
-  await expect(dialog.getByRole('heading', { name: 'Welt 2 geschafft!' })).toBeVisible({ timeout: 12_000 });
+
+  // Welt 2 ganz, Welt 1 offen: «Welt 2 geschafft!», aber nicht «alle Rätsel gelöst»
+  await setze(['w1-01', ...WORLD2.slice(0, 4).map((d) => d.id)]);
+  await loese('w2-05', WORLD2[4].solution);
+  await expect(dialog.getByRole('heading', { name: 'Welt 2 geschafft!' })).toBeVisible();
+  await expect(dialog).toContainText('In Welt 1 warten noch Rätsel auf dich.');
+  await expect(dialog).not.toContainText('alle Rätsel gelöst');
   await expect(dialog.getByRole('button', { name: /Weiter/ })).toHaveCount(0);
+
+  // wirklich alles gelöst
+  await setze([...WORLD1, ...WORLD2.slice(0, 4)].map((d) => d.id));
+  await loese('w2-05', WORLD2[4].solution);
+  await expect(dialog.getByRole('heading', { name: 'Welt 2 geschafft!' })).toBeVisible();
+  await expect(dialog).toContainText('Du hast alle Rätsel gelöst. Pip ist satt und glücklich.');
 });
 
 test('Fortschritt bleibt nach Neustart der App erhalten', async ({ page }) => {

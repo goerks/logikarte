@@ -47,6 +47,9 @@ test.describe('Weltkarte mit zwei Welten', () => {
     await expect(naechstes).toBeInViewport();
     // Welt 2 zeigt die neue Karte
     await expect(welt2.locator('.newcard .card.jump')).toBeVisible();
+    // dezenter Hinweis: am Tisch braucht es den neuen Kartenbogen
+    await expect(welt2.getByText('Am Tisch brauchst du dafür den neuen Kartenbogen')).toBeVisible();
+    await expect(welt1.locator('.bogenhint')).toHaveCount(0);
   });
 
   test('die Hüpfkarte: eigenes Symbol, eigene Farbe, Wort «hüpfen», gleich im Knopf und in der Leiste', async ({ page }) => {
@@ -82,17 +85,48 @@ test.describe('Bühne: Wasser, Hüpfen, Platsch', () => {
     await expect(page.getByRole('dialog').getByLabel('3 von 3 Sternen')).toBeVisible({ timeout: 8000 });
   });
 
-  test('Platsch: Hüpfen ins Wasser markiert die Karte, Pip steht wieder auf seinem Feld', async ({ page }) => {
+  test('Platsch: Pip bleibt nass im Wasser (Ringe am Landefeld), bis «Pip zurück»; Karte markiert, Hinweis mit Tipp', async ({ page }) => {
     await page.goto('./#w2-02');
     await lege(page, 'J');
     await knopf(page, 'Los').click();
-    await expect(hinweis(page)).toHaveText('Platsch! Bei Karte 1 ist Pip ins Wasser gehüpft. Beim Hüpfen braucht er ein freies Feld zum Landen.', { timeout: 6000 });
+    await expect(hinweis(page)).toHaveText('Platsch! Bei Karte 1 ist Pip ins Wasser gehüpft. Beim Hüpfen braucht er ein freies Feld zum Landen. Hüpfe erst, wenn das Wasser direkt vor Pip ist.', { timeout: 6000 });
     await expect(page.locator('.prog li').nth(0)).toHaveClass(/err/);
-    await expect(page.locator('svg.board .splash')).toBeAttached();
-    await expect(pip(page)).toHaveAttribute('style', feldMitte(0, 0));
+    // auch lange nach dem Platsch: Pip steht im Wasser (Feld 2/0), Ring am Landefeld bleibt sichtbar
+    await page.waitForTimeout(2500);
+    await expect(pip(page)).toHaveAttribute('style', feldMitte(2, 0));
+    await expect(page.locator('svg.board .mood.wet')).toBeAttached();
+    const ring = page.locator('svg.board .splash .stay');
+    await expect(ring).toBeVisible();
+    expect(Number(await ring.evaluate((e) => getComputedStyle(e).opacity))).toBeGreaterThan(0.5);
     await expect(knopf(page, 'Pip zurück')).toBeVisible();
     await knopf(page, 'Pip zurück').click();
     await expect(page.locator('svg.board .splash')).toHaveCount(0);
+    await expect(pip(page)).toHaveAttribute('style', feldMitte(0, 0));
+    await expect(page.locator('svg.board .mood.wet')).toHaveCount(0);
+  });
+
+  test('Rätsel von Welt 2: Knopf «Wie geht hüpfen?» führt zur Erklärung und zurück ins Rätsel; nicht in Welt 1', async ({ page }) => {
+    await page.goto('./#w1-03');
+    await expect(page.getByRole('button', { name: 'Wie geht hüpfen?' })).toHaveCount(0);
+    await page.goto('./#w2-03');
+    const hilfe = page.getByRole('button', { name: 'Wie geht hüpfen?' });
+    const box = (await hilfe.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    await expect(hilfe).toBeInViewport();
+    await hilfe.click();
+    await expect(page.getByRole('heading', { name: INTRO_JUMP.pages[0].title })).toBeVisible();
+    await knopf(page, 'Überspringen').click();
+    await expect(page.locator('.codebadge')).toHaveText('Rätsel 2-3');
+    await expect(page).toHaveURL(/#w2-03$/);
+    // ganz durch: am Ende «Zu Rätsel 2-3»
+    await hilfe.click();
+    await einfuehrungDurch(page, INTRO_JUMP, 'Zu Rätsel 2-3');
+    await expect(page.locator('.codebadge')).toHaveText('Rätsel 2-3');
+    // Anleitung über die Weltkarte endet weiter auf der Weltkarte
+    await page.goto('./');
+    await anleitung(page, INTRO_JUMP.pages[0].title);
+    await knopf(page, 'Überspringen').click();
+    await expect(page.getByRole('heading', { name: 'Logikarte' })).toBeVisible();
   });
 
   test('Hüpfen auf einen Stein und über den Rand: Anstossen mit eigenem Hinweis, richtige Karte markiert', async ({ page }) => {
@@ -201,6 +235,20 @@ test.describe('Einführung der Hüpfkarte', () => {
     expect(Object.keys(progress).filter((k) => k.startsWith('t-'))).toEqual([]);
   });
 
+  test('Übung geschafft: das Jubel-Fenster deckt das Spielfeld nicht zu, Pip ist auf dem Stern zu sehen', async ({ page }) => {
+    await frisch(page);
+    await page.goto('./#anleitung/huepfen');
+    for (let i = 0; i < INTRO_JUMP.pages.length; i++) await knopf(page, 'Weiter').click();
+    await lege(page, INTRO_JUMP.exercises[0].level.solution);
+    await knopf(page, 'Los').click();
+    const d = page.getByRole('dialog');
+    await expect(d.getByRole('heading', { name: INTRO_JUMP.exercises[0].winTitle })).toBeVisible({ timeout: 8000 });
+    const brett = (await page.locator('svg.board').boundingBox())!, fenster = (await d.locator('div.win').boundingBox())!;
+    const ueberlappt = fenster.x < brett.x + brett.width && brett.x < fenster.x + fenster.width && fenster.y < brett.y + brett.height && brett.y < fenster.y + fenster.height;
+    expect(ueberlappt, 'Fenster über dem Spielfeld').toBe(false);
+    await expect(pip(page)).toHaveAttribute('style', feldMitte(3, 1));
+  });
+
   test('«Anleitung» auf der Weltkarte: Auswahl Grundlagen oder Hüpfen; beide wieder aufrufbar', async ({ page }) => {
     await frisch(page);
     await knopf(page, 'Anleitung').click();
@@ -257,4 +305,11 @@ test.describe('Foto mit Hüpfkarten', () => {
     await page.getByRole('button', { name: /^Feld 2: / }).click();
     await expect(page.getByRole('dialog').getByRole('button', { name: 'hüpfen', exact: true })).toHaveCount(0);
   });
+});
+
+test('Druck-Bildschirm: Hinweis für Erwachsene, den Kartenbogen für Welt 2 neu zu drucken', async ({ page }) => {
+  await frisch(page);
+  await page.goto('./#drucken');
+  await expect(page.getByRole('region', { name: 'Kartenbogen' }).getByText('Neu mit Welt 2: 4 Hüpfkarten. Wer den Kartenbogen schon hat, druckt ihn für Welt 2 neu.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welt 2 · Am Bach' })).toBeVisible();
 });

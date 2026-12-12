@@ -7,8 +7,8 @@ import { Pip } from './Pip';
  * (von oben gesehen: er wird grösser, sein Schatten bleibt am Boden).
  */
 export interface PipView { x: number; y: number; angle: number; hop?: number }
-/** `sunk` = nach dem Platsch kurz unsichtbar (im Wasser). */
-export type Mood = 'idle' | 'bump' | 'win' | 'puzzled' | 'sunk';
+/** `wet` = nach dem Platsch: Pip steht nass im Wasser (kleiner, halb untergetaucht), bis «Pip zurück». */
+export type Mood = 'idle' | 'bump' | 'win' | 'puzzled' | 'wet';
 /** Effekt auf dem Spielfeld: Platsch im Wasser. */
 export type BoardFx = { kind: 'splash'; at: Pos; n: number } | null;
 
@@ -48,6 +48,8 @@ export function Splash({ at }: { at: Pos }) {
   const cx = at.x * S + 50, cy = at.y * S + 50;
   return (
     <g class="splash" aria-hidden="true">
+      {/* bleibt stehen, bis «Pip zurück»: zeigt, wo Pip gelandet ist */}
+      <circle class="stay" cx={cx} cy={cy} r="44" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="10 8" opacity=".85" />
       <circle class="ring" cx={cx} cy={cy} r="22" fill="none" stroke="#fff" stroke-width="6" />
       <circle class="ring r2" cx={cx} cy={cy} r="12" fill="none" stroke="#fff" stroke-width="5" />
       {[0, 60, 120, 180, 240, 300].map((a) => (
@@ -123,7 +125,7 @@ export function BoardArt({ level, pip, items, mood, hints = true, fx = null }: B
         {/* Schatten am Boden: nur während eines Sprungs sichtbar */}
         {pip.hop ? <ellipse key={`s${pip.hop}`} class="gshadow" cx="0" cy="0" rx="36" ry="30" fill="rgba(0,0,0,.28)" /> : null}
         <g key={pip.hop ?? 0} class={pip.hop ? 'hop' : undefined}>
-          {hints && mood !== 'sunk' && <TurnHints />}
+          {hints && mood !== 'wet' && <TurnHints />}
           <g class={`mood ${mood}`}><Pip apples={level.items.length - items.size} /></g>
         </g>
       </g>

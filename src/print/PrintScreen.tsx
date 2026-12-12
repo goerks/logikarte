@@ -3,12 +3,19 @@ import { parseLevelId, puzzleCode } from '../core/codes';
 import type { Level } from '../core/level';
 import { IconBack, IconPrint } from '../ui/icons';
 import { WORLDS } from '../content/worlds';
-import { TASK_CARD } from './layout';
+import { CARD_LABEL } from '../ui/Card';
+import { CARD_SHEET, TASK_CARD } from './layout';
 import { CardSheet, LayBoardSheet, PuzzleSheet, TaskSheet } from './Sheets';
 
 type Doc = { id: string; title: string; render: () => preact.JSX.Element };
 
 const PER_SHEET = TASK_CARD.cols * TASK_CARD.rows;
+const TITLE: Record<number, string> = Object.fromEntries(WORLDS.map((w) => [w.n, w.title]));
+/** Karten, die erst mit einer späteren Welt kommen (z.B. hüpfen mit Welt 2): Hinweis, den Kartenbogen neu zu drucken. */
+const LATER = WORLDS.slice(1).flatMap((w) => {
+  const before = new Set(WORLDS.filter((x) => x.n < w.n).flatMap((x) => x.levels.flatMap((l) => l.cards)));
+  return [...new Set(w.levels.flatMap((l) => l.cards))].filter((k) => !before.has(k)).map((kind) => ({ world: w.n, kind, count: CARD_SHEET.find((c) => c.kind === kind)?.count ?? 0 }));
+});
 const sheets = (n: number) => (n === 1 ? '1 Blatt' : `${n} Blätter`);
 
 /** Auswahl merken: gespeichert werden die abgewählten Aufgaben, damit neue Aufgaben gewählt erscheinen. */
@@ -116,7 +123,7 @@ export function PrintScreen({ levels, onBack }: { levels: Level[]; onBack(): voi
         </div>
         {worlds.map((w) => (
           <div key={w} class="tasktiles" role="group" aria-label={`Welt ${w}`}>
-            <h3>Welt {w}{WORLDS.find((x) => x.n === w) ? ` · ${WORLDS.find((x) => x.n === w)!.title}` : ''}</h3>
+            <h3>Welt {w}{TITLE[w] ? ` · ${TITLE[w]}` : ''}</h3>
             <ul>
               {levels.filter((l) => parseLevelId(l.def.id).world === w).map((l) => {
                 const on = sel.has(l.def.id), code = puzzleCode(l.def.id);
@@ -147,7 +154,12 @@ export function PrintScreen({ levels, onBack }: { levels: Level[]; onBack(): voi
         </section>
         <section class="psec" aria-labelledby="h-karten">
           <div class="psechead">
-            <div><h2 id="h-karten">Kartenbogen</h2><p class="pnote">36 Karten zum Ausschneiden.</p></div>
+            <div>
+              <h2 id="h-karten">Kartenbogen</h2><p class="pnote">36 Karten zum Ausschneiden.</p>
+              {LATER.map((n) => (
+                <p key={n.kind} class="pnew">Neu mit Welt {n.world}: {n.count} {CARD_LABEL[n.kind] === 'hüpfen' ? 'Hüpfkarten' : `Karten «${CARD_LABEL[n.kind]}»`}. Wer den Kartenbogen schon hat, druckt ihn für Welt {n.world} neu.</p>
+              ))}
+            </div>
             <button class="go alt small" onClick={() => setPrinting([cards.id])} aria-label="Kartenbogen drucken">Drucken</button>
           </div>
           <ul class="docs one">{thumb(cards)}</ul>

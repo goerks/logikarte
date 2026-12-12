@@ -10,7 +10,9 @@ import type { ScanResult } from './types';
 
 /**
  * Korpus-Test (M3, K5; M3c, K6): Alle Bilder scannen und mit der Lösung daneben (<name>.json) vergleichen.
- * Getrennte Sätze mit denselben Grenzen:
+ * Getrennte Sätze mit denselben Grenzen: 0 falsche Karten oder Rätsel; höchstens 2 % unerkannte Felder, gezählt
+ * pro Feld (beim Legeblatt alle 15 Felder, auch leere). Zusätzlich ausgewiesen, aber nicht begrenzt: unerkannt
+ * bezogen auf die gelegten Karten (strenger, weil leere Felder nicht mitzählen).
  * - Korpus `test-fotos/` (50 Bilder, altes Rätselblatt): an ihm wurde der Scanner entwickelt und eingestellt.
  * - Prüfsatz `test-fotos/pruefsatz/` (anderer Seed, etwas härter): nur zum Prüfen, nie zum Einstellen.
  * - Legeblatt `test-fotos/legeblatt/` (M3c, Ecken 4–7, Aufgabenkarte im Feld) und
@@ -279,10 +281,13 @@ function writeJumpReport(all: Summary[], sets: Summary[]) {
     '- Gescannt wird mit allen Rätseln aller Welten (`ALL_LEVELS`), wie im Worker der App.',
     '- Grenzen wie M3/M3c: 0 falsche Karten oder Rätsel, höchstens 2 % unerkannte Felder, Bilder ohne Aufgabenkarte',
     '  geben `noTask`, Median der Laufzeit unter 600 ms.',
+    '- **Die 2-%-Grenze gilt pro Feld:** gezählt werden alle 15 Felder des Legeblatts, auch die leeren (wie M3c).',
+    '  Zusätzlich steht «unerkannt pro gelegte Karte» da (nur Felder mit Karte im Nenner). Diese Zahl ist strenger und',
+    '  wird berichtet, aber nicht begrenzt; im Hüpfen-Prüfsatz liegt sie über 2 % (siehe Bewertung).',
     '',
     '## Alle Sätze (gleicher Lauf, Scanner mit fünf Kartenmarkern)',
     '',
-    '| Satz | Bilder | Felder | Karten | falsch | unerkannt (Felder) | unerkannt (Karten) | Median ms |',
+    '| Satz | Bilder | Felder | gelegte Karten | falsch | unerkannt pro Feld (Grenze 2 %) | unerkannt pro gelegte Karte (nur berichtet) | Median ms |',
     '|---|---|---|---|---|---|---|---|',
     ...all.map((x) => `| ${x.set} | ${x.rows.length} | ${x.fields} | ${x.cards} | ${x.wrong} | ${x.missed} = ${pct(x.missed, x.fields)} | ${pct(x.missed, x.cards)} | ${x.median} |`),
     '',
@@ -312,7 +317,9 @@ function writeJumpReport(all: Summary[], sets: Summary[]) {
     '  über die Aufgabenkarte richtig erkannt, auch neben Aufgabenkarten anderer Rätsel und mit verdeckter Ecke.',
     '- Die drei «?» im Prüfsatz liegen alle in einem Bild (w2-04-ecke, 10 Karten, Ecke verdeckt): Die Karten der',
     '  zweiten Reihe liegen auf den Markern der ersten Reihe. Der Scanner sieht die Felder belegt und meldet «?» statt',
-    '  zu raten. Bezogen auf alle Felder 1.67 % (Grenze 2 %), bezogen auf die gelegten Karten 3 von 73.',
+    '  zu raten. Pro Feld 3 von 180 = 1.67 % (Grenze 2 %, erfüllt); pro gelegte Karte 3 von 73 = 4.11 % (nicht begrenzt,',
+    '  über 2 %). Die Datenbasis für Hüpfkarten ist klein (63 über beide Sätze); vor M4 sollten echte Fotos mit',
+    '  Hüpfkarten oder mehr Prüfsatz-Bilder dazukommen.',
     '- Gegenprobe Druck: Der Legeblatt-Korpus wurde mit dem neuen Kartenbogen (mit Hüpfkarten) und gleichem Seed',
     '  probeweise neu erzeugt (nicht eingecheckt): gleiche Lösungen (JSON bytegleich), 39 von 45 Bildern anders, weil',
     '  sich der Druck geändert hat; Ergebnis wie mit den alten Bildern (0 falsch, 4 von 630 Feldern unerkannt).',
@@ -322,8 +329,8 @@ function writeJumpReport(all: Summary[], sets: Summary[]) {
     '',
     '- Das weiche Lesen vergleicht unscharfe Marker mit den Mustern aller Kartenmarker; mit der Hüpfkarte sind es fünf',
     '  statt vier. Schwellen unverändert (R² ≥ 0.75, Vorsprung ≥ 0.15). Begründung und Messung in `docs/codes.md`:',
-    '  engstes Paar 9/12 (ideales Muster: Vorsprung 0.28, vorher 8/10 mit 0.31); in der Simulation (4000 Marker,',
-    '  auch sehr unscharf und mit verfehltem Viereck) 0 falsche weiche Lesungen, falsche Erstplatzierte höchstens 0.12',
+    '  engstes Paar 9/12 (ideales Muster: Vorsprung 0.28, vorher 8/10 mit 0.31); in der Simulation `src/scan/weich.test.ts`',
+    '  (fester Seed, 2 × 1600 Marker, auch sehr unscharf und mit verfehltem Viereck) 0 falsche weiche Lesungen, falsche Erstplatzierte höchstens 0.05',
     '  Vorsprung. Hamming-Abstand von 12 zu den anderen Kartenmarkern mindestens 12 (wie 8/10 bisher).',
     '',
     '## Pro Bild: Hüpfen',

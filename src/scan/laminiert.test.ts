@@ -85,7 +85,7 @@ describe('Laminiert (M3c)', () => {
   }, 120_000);
 });
 
-const SHORT: Record<CardKind, string> = { move: 'V', turnL: 'L', turnR: 'R', pick: 'A', jump: 'H' /* M3d-Platzhalter (Kern): App-Rolle ersetzt */ };
+const SHORT: Record<CardKind, string> = { move: 'V', turnL: 'L', turnR: 'R', pick: 'A', jump: 'H' };
 
 function writeReport(gs: Group[], rows: Row[]) {
   const show = (r: ScanResult) => (r.slots.length ? r.slots.map((s) => (s === null ? '·' : s.card === '?' ? '?' : SHORT[s.card])).join('') : '(keine Felder)');

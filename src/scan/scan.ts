@@ -26,7 +26,7 @@ const SAME_MARKER = 4;        // mm, näher beieinander = derselbe Marker doppel
 const SOFT_IDS = Object.values(CARD_MARKER); // alle Kartenmarker, ab M3d fünf (12 = hüpfen)
 // Weiches Lesen: Mindest-Bestimmtheitsmass und Vorsprung vor dem zweitbesten Kartenmarker. Gemessen an
 // Entwicklungsbildern (nicht am Prüfsatz): richtige Lesungen R² 0.82–0.96 mit Vorsprung ≥ 0.21.
-// M3d (fünf Marker) unverändert: falsche Erstplatzierte hatten in der Simulation höchstens 0.12 Vorsprung (docs/codes.md).
+// M3d (fünf Marker) unverändert: in der Simulation (weich.test.ts) 0 falsche Lesungen, falsche Erstplatzierte höchstens 0.05 Vorsprung.
 const SOFT_OPTS = { minR2: 0.75, margin: 0.15, step: 0.75 };
 const CARD_SHEET_MIN = 8;     // so viele Kartenmarker ohne Blatt: wohl der Kartenbogen
 const TASK_FIELD_TOLERANCE = 10; // mm, so weit darf die Mitte des Rätselmarkers ausserhalb des Aufgabenfelds liegen

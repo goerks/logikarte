@@ -16,17 +16,20 @@ echten Druck-Bildschirm (`#drucken`), die Hüpfkarte aus dem Kartenbogen (`.pcar
 - Gescannt wird mit allen Rätseln aller Welten (`ALL_LEVELS`), wie im Worker der App.
 - Grenzen wie M3/M3c: 0 falsche Karten oder Rätsel, höchstens 2 % unerkannte Felder, Bilder ohne Aufgabenkarte
   geben `noTask`, Median der Laufzeit unter 600 ms.
+- **Die 2-%-Grenze gilt pro Feld:** gezählt werden alle 15 Felder des Legeblatts, auch die leeren (wie M3c).
+  Zusätzlich steht «unerkannt pro gelegte Karte» da (nur Felder mit Karte im Nenner). Diese Zahl ist strenger und
+  wird berichtet, aber nicht begrenzt; im Hüpfen-Prüfsatz liegt sie über 2 % (siehe Bewertung).
 
 ## Alle Sätze (gleicher Lauf, Scanner mit fünf Kartenmarkern)
 
-| Satz | Bilder | Felder | Karten | falsch | unerkannt (Felder) | unerkannt (Karten) | Median ms |
+| Satz | Bilder | Felder | gelegte Karten | falsch | unerkannt pro Feld (Grenze 2 %) | unerkannt pro gelegte Karte (nur berichtet) | Median ms |
 |---|---|---|---|---|---|---|---|
-| Korpus | 50 | 454 | 292 | 0 | 4 = 0.88 % | 1.37 % | 119 |
-| Prüfsatz | 25 | 214 | 132 | 0 | 1 = 0.47 % | 0.76 % | 125 |
-| Legeblatt | 45 | 630 | 284 | 0 | 4 = 0.63 % | 1.41 % | 165 |
-| Legeblatt-Prüfsatz | 20 | 255 | 104 | 0 | 0 = 0.00 % | 0.00 % | 202 |
-| Hüpfen | 30 | 405 | 171 | 0 | 1 = 0.25 % | 0.58 % | 177 |
-| Hüpfen-Prüfsatz | 15 | 180 | 73 | 0 | 3 = 1.67 % | 4.11 % | 200 |
+| Korpus | 50 | 454 | 292 | 0 | 4 = 0.88 % | 1.37 % | 116 |
+| Prüfsatz | 25 | 214 | 132 | 0 | 1 = 0.47 % | 0.76 % | 133 |
+| Legeblatt | 45 | 630 | 284 | 0 | 4 = 0.63 % | 1.41 % | 172 |
+| Legeblatt-Prüfsatz | 20 | 255 | 104 | 0 | 0 = 0.00 % | 0.00 % | 200 |
+| Hüpfen | 30 | 405 | 171 | 0 | 1 = 0.25 % | 0.58 % | 168 |
+| Hüpfen-Prüfsatz | 15 | 180 | 73 | 0 | 3 = 1.67 % | 4.11 % | 218 |
 
 Die alten Sätze (Korpus, Prüfsatz, Legeblatt, Legeblatt-Prüfsatz) sind nicht neu erzeugt (bytegleich) und ergeben
 dieselben Zahlen wie vor M3d (`M3-korpus.md`, `M3c-korpus.md`).
@@ -41,7 +44,7 @@ dieselben Zahlen wie vor M3d (`M3-korpus.md`, `M3c-korpus.md`).
 - Unerkannt bezogen auf gelegte Karten: 1 von 171 = 0.58 %
 - Hüpfkarten: 47 gelegt, 46 richtig gelesen, 1 unerkannt, 0 als andere Karte gelesen; andere Karte oder leeres Feld als «hüpfen» gelesen: 0
 - Ohne Aufgabenkarte im Feld richtig «noTask» (kein Rätsel, 15 Felder gelesen): ja
-- Laufzeit pro Bild (Node, 1600×1200): Median 177 ms, Mittel 197 ms, Maximum 459 ms
+- Laufzeit pro Bild (Node, 1600×1200): Median 168 ms, Mittel 190 ms, Maximum 477 ms
 
 ## Ergebnis Hüpfen-Prüfsatz
 
@@ -53,7 +56,7 @@ dieselben Zahlen wie vor M3d (`M3-korpus.md`, `M3c-korpus.md`).
 - Unerkannt bezogen auf gelegte Karten: 3 von 73 = 4.11 %
 - Hüpfkarten: 16 gelegt, 16 richtig gelesen, 0 unerkannt, 0 als andere Karte gelesen; andere Karte oder leeres Feld als «hüpfen» gelesen: 0
 - Ohne Aufgabenkarte im Feld richtig «noTask» (kein Rätsel, 15 Felder gelesen): ja
-- Laufzeit pro Bild (Node, 1600×1200): Median 200 ms, Mittel 242 ms, Maximum 441 ms
+- Laufzeit pro Bild (Node, 1600×1200): Median 218 ms, Mittel 231 ms, Maximum 390 ms
 
 ## Zusammensetzung Hüpfen
 
@@ -84,7 +87,9 @@ dieselben Zahlen wie vor M3d (`M3-korpus.md`, `M3c-korpus.md`).
   über die Aufgabenkarte richtig erkannt, auch neben Aufgabenkarten anderer Rätsel und mit verdeckter Ecke.
 - Die drei «?» im Prüfsatz liegen alle in einem Bild (w2-04-ecke, 10 Karten, Ecke verdeckt): Die Karten der
   zweiten Reihe liegen auf den Markern der ersten Reihe. Der Scanner sieht die Felder belegt und meldet «?» statt
-  zu raten. Bezogen auf alle Felder 1.67 % (Grenze 2 %), bezogen auf die gelegten Karten 3 von 73.
+  zu raten. Pro Feld 3 von 180 = 1.67 % (Grenze 2 %, erfüllt); pro gelegte Karte 3 von 73 = 4.11 % (nicht begrenzt,
+  über 2 %). Die Datenbasis für Hüpfkarten ist klein (63 über beide Sätze); vor M4 sollten echte Fotos mit
+  Hüpfkarten oder mehr Prüfsatz-Bilder dazukommen.
 - Gegenprobe Druck: Der Legeblatt-Korpus wurde mit dem neuen Kartenbogen (mit Hüpfkarten) und gleichem Seed
   probeweise neu erzeugt (nicht eingecheckt): gleiche Lösungen (JSON bytegleich), 39 von 45 Bildern anders, weil
   sich der Druck geändert hat; Ergebnis wie mit den alten Bildern (0 falsch, 4 von 630 Feldern unerkannt).
@@ -94,8 +99,8 @@ dieselben Zahlen wie vor M3d (`M3-korpus.md`, `M3c-korpus.md`).
 
 - Das weiche Lesen vergleicht unscharfe Marker mit den Mustern aller Kartenmarker; mit der Hüpfkarte sind es fünf
   statt vier. Schwellen unverändert (R² ≥ 0.75, Vorsprung ≥ 0.15). Begründung und Messung in `docs/codes.md`:
-  engstes Paar 9/12 (ideales Muster: Vorsprung 0.28, vorher 8/10 mit 0.31); in der Simulation (4000 Marker,
-  auch sehr unscharf und mit verfehltem Viereck) 0 falsche weiche Lesungen, falsche Erstplatzierte höchstens 0.12
+  engstes Paar 9/12 (ideales Muster: Vorsprung 0.28, vorher 8/10 mit 0.31); in der Simulation `src/scan/weich.test.ts`
+  (fester Seed, 2 × 1600 Marker, auch sehr unscharf und mit verfehltem Viereck) 0 falsche weiche Lesungen, falsche Erstplatzierte höchstens 0.05
   Vorsprung. Hamming-Abstand von 12 zu den anderen Kartenmarkern mindestens 12 (wie 8/10 bisher).
 
 ## Pro Bild: Hüpfen
@@ -104,53 +109,53 @@ Felder: V vor, L links, R rechts, A Apfel, H hüpfen, · leer, ? unsicher.
 
 | Bild | Rätsel | erwartet | erkannt | Hinweise | ms |
 |---|---|---|---|---|---|
-| ohne-aufgabe-1.jpg | – |  | VR············· | noTask | 459 |
-| ohne-aufgabe-2.jpg | – |  | LLHHH·········· | noTask | 324 |
-| ohne-aufgabe-3.jpg | – |  | RLALAHRR·L····· | noTask | 294 |
-| w2-01-01.jpg | w2-01 | VVHV··········· | VVHV··········· |  | 171 |
-| w2-01-02.jpg | w2-01 | VVLHV·········· | VVLHV·········· |  | 177 |
-| w2-01-03.jpg | w2-01 | VVVHV·········· | VVVHV·········· |  | 191 |
-| w2-01-04.jpg | w2-01 | ·VVH··········· | ·VVH··········· |  | 174 |
-| w2-01-05.jpg | w2-01 | VHV············ | VHV············ |  | 237 |
-| w2-02-01.jpg | w2-02 | ······H·R·HRLLV | ······H·R·HRLLV |  | 144 |
-| w2-02-02.jpg | w2-02 | LVVHLH········· | LVVHLH········· |  | 183 |
-| w2-02-03.jpg | w2-02 | VRR············ | VRR············ |  | 180 |
-| w2-02-04.jpg | w2-02 | VLL·H·········· | VLL·H·········· |  | 162 |
-| w2-02-05.jpg | w2-02 | HV············· | HV············· |  | 204 |
-| w2-03-01.jpg | w2-03 | LVHVHVVHL······ | LVHVHVVHL······ |  | 134 |
-| w2-03-02.jpg | w2-03 | HLH············ | HLH············ |  | 184 |
-| w2-03-03.jpg | w2-03 | LRARRRHVL······ | LRARRRHVL······ |  | 132 |
-| w2-03-04.jpg | w2-03 | HRR·V··H·VRVL·· | HRR·V··H·VRVL·· |  | 136 |
-| w2-03-05.jpg | w2-03 | V·LHVRH·HR··H·· | V·LHVRH·HR··H·· |  | 151 |
-| w2-03-ecke.jpg | w2-03 | HHVR··········· | HHVR··········· | missingCorner 3 | 349 |
-| w2-04-01.jpg | w2-04 | VAV·R·········· | VAV·R·········· |  | 193 |
-| w2-04-02.jpg | w2-04 | RVHVLRHR······· | RVHVLRHR······· |  | 194 |
-| w2-04-03.jpg | w2-04 | HRAARVHL······· | HRAARVHL······· |  | 134 |
-| w2-04-04.jpg | w2-04 | V·H·L·AAH·H···· | V·H·L·AAH·H···· |  | 168 |
-| w2-04-05.jpg | w2-04 | VHRLH·········· | VHRLH·········· |  | 185 |
-| w2-04-ecke.jpg | w2-04 | HVLVHV········· | HVLVHV········· | missingCorner 1 | 276 |
-| w2-05-01.jpg | w2-05 | AHALHVRHRRAV··· | AHALHVRHRRAV··· |  | 121 |
-| w2-05-02.jpg | w2-05 | LVRRRRRRVLH···· | LVRRRRRRVLH···· |  | 157 |
-| w2-05-03.jpg | w2-05 | RVHHL·········· | RVHHL·········· | outsideSlot 1 | 176 |
-| w2-05-04.jpg | w2-05 | ARHHAHVARRHR··· | ARH?AHVARRHR··· |  | 164 |
-| w2-05-05.jpg | w2-05 | HRVLAVA·V······ | HRVLAVA·V······ |  | 157 |
+| ohne-aufgabe-1.jpg | – |  | VR············· | noTask | 477 |
+| ohne-aufgabe-2.jpg | – |  | LLHHH·········· | noTask | 298 |
+| ohne-aufgabe-3.jpg | – |  | RLALAHRR·L····· | noTask | 290 |
+| w2-01-01.jpg | w2-01 | VVHV··········· | VVHV··········· |  | 161 |
+| w2-01-02.jpg | w2-01 | VVLHV·········· | VVLHV·········· |  | 157 |
+| w2-01-03.jpg | w2-01 | VVVHV·········· | VVVHV·········· |  | 214 |
+| w2-01-04.jpg | w2-01 | ·VVH··········· | ·VVH··········· |  | 172 |
+| w2-01-05.jpg | w2-01 | VHV············ | VHV············ |  | 245 |
+| w2-02-01.jpg | w2-02 | ······H·R·HRLLV | ······H·R·HRLLV |  | 138 |
+| w2-02-02.jpg | w2-02 | LVVHLH········· | LVVHLH········· |  | 168 |
+| w2-02-03.jpg | w2-02 | VRR············ | VRR············ |  | 172 |
+| w2-02-04.jpg | w2-02 | VLL·H·········· | VLL·H·········· |  | 153 |
+| w2-02-05.jpg | w2-02 | HV············· | HV············· |  | 188 |
+| w2-03-01.jpg | w2-03 | LVHVHVVHL······ | LVHVHVVHL······ |  | 120 |
+| w2-03-02.jpg | w2-03 | HLH············ | HLH············ |  | 180 |
+| w2-03-03.jpg | w2-03 | LRARRRHVL······ | LRARRRHVL······ |  | 116 |
+| w2-03-04.jpg | w2-03 | HRR·V··H·VRVL·· | HRR·V··H·VRVL·· |  | 151 |
+| w2-03-05.jpg | w2-03 | V·LHVRH·HR··H·· | V·LHVRH·HR··H·· |  | 145 |
+| w2-03-ecke.jpg | w2-03 | HHVR··········· | HHVR··········· | missingCorner 3 | 353 |
+| w2-04-01.jpg | w2-04 | VAV·R·········· | VAV·R·········· |  | 209 |
+| w2-04-02.jpg | w2-04 | RVHVLRHR······· | RVHVLRHR······· |  | 177 |
+| w2-04-03.jpg | w2-04 | HRAARVHL······· | HRAARVHL······· |  | 136 |
+| w2-04-04.jpg | w2-04 | V·H·L·AAH·H···· | V·H·L·AAH·H···· |  | 178 |
+| w2-04-05.jpg | w2-04 | VHRLH·········· | VHRLH·········· |  | 153 |
+| w2-04-ecke.jpg | w2-04 | HVLVHV········· | HVLVHV········· | missingCorner 1 | 263 |
+| w2-05-01.jpg | w2-05 | AHALHVRHRRAV··· | AHALHVRHRRAV··· |  | 116 |
+| w2-05-02.jpg | w2-05 | LVRRRRRRVLH···· | LVRRRRRRVLH···· |  | 109 |
+| w2-05-03.jpg | w2-05 | RVHHL·········· | RVHHL·········· | outsideSlot 1 | 161 |
+| w2-05-04.jpg | w2-05 | ARHHAHVARRHR··· | ARH?AHVARRHR··· |  | 153 |
+| w2-05-05.jpg | w2-05 | HRVLAVA·V······ | HRVLAVA·V······ |  | 134 |
 
 ## Pro Bild: Hüpfen-Prüfsatz
 
 | Bild | Rätsel | erwartet | erkannt | Hinweise | ms |
 |---|---|---|---|---|---|
-| ohne-aufgabe-1.jpg | – |  | HH············· | noTask | 441 |
+| ohne-aufgabe-1.jpg | – |  | HH············· | noTask | 390 |
 | ohne-aufgabe-2.jpg | – |  | V?··A·LL·VLR·R· | noTask | 319 |
-| ohne-aufgabe-3.jpg | – |  | RLRRA·········· | noTask; outsideSlot 1 | 390 |
-| w2-01-01.jpg | w2-01 | HHH···HV······· | HHH···HV······· |  | 166 |
-| w2-01-02.jpg | w2-01 | VR·VH·········· | VR·VH·········· |  | 240 |
-| w2-02-01.jpg | w2-02 | VV·R·LR········ | VV·R·LR········ | outsideSlot 1 | 177 |
-| w2-02-02.jpg | w2-02 | VRV············ | VRV············ |  | 178 |
-| w2-03-01.jpg | w2-03 | VR·A··········· | VR·A··········· |  | 174 |
-| w2-03-02.jpg | w2-03 | RLVV··········· | RLVV··········· |  | 200 |
-| w2-03-ecke.jpg | w2-03 | VRHHLRHV······· | VRHHLRHV······· | missingCorner 2 | 305 |
-| w2-04-01.jpg | w2-04 | AHRVLLVA······· | AHRVLLVA······· |  | 155 |
-| w2-04-02.jpg | w2-04 | LAAV··········· | LAAV··········· |  | 234 |
-| w2-04-ecke.jpg | w2-04 | VRHVVAVVHH····· | ?RH??AVVHH····· | missingCorner 3 | 349 |
-| w2-05-01.jpg | w2-05 | LARALAH········ | LARALAH········ |  | 179 |
-| w2-05-02.jpg | w2-05 | HAVHVVLAHLLL··· | HAVHVVLAHLLL··· |  | 118 |
+| ohne-aufgabe-3.jpg | – |  | RLRRA·········· | noTask; outsideSlot 1 | 375 |
+| w2-01-01.jpg | w2-01 | HHH···HV······· | HHH···HV······· |  | 164 |
+| w2-01-02.jpg | w2-01 | VR·VH·········· | VR·VH·········· |  | 263 |
+| w2-02-01.jpg | w2-02 | VV·R·LR········ | VV·R·LR········ | outsideSlot 1 | 161 |
+| w2-02-02.jpg | w2-02 | VRV············ | VRV············ |  | 182 |
+| w2-03-01.jpg | w2-03 | VR·A··········· | VR·A··········· |  | 170 |
+| w2-03-02.jpg | w2-03 | RLVV··········· | RLVV··········· |  | 196 |
+| w2-03-ecke.jpg | w2-03 | VRHHLRHV······· | VRHHLRHV······· | missingCorner 2 | 237 |
+| w2-04-01.jpg | w2-04 | AHRVLLVA······· | AHRVLLVA······· |  | 140 |
+| w2-04-02.jpg | w2-04 | LAAV··········· | LAAV··········· |  | 218 |
+| w2-04-ecke.jpg | w2-04 | VRHVVAVVHH····· | ?RH??AVVHH····· | missingCorner 3 | 303 |
+| w2-05-01.jpg | w2-05 | LARALAH········ | LARALAH········ |  | 226 |
+| w2-05-02.jpg | w2-05 | HAVHVVLAHLLL··· | HAVHVVLAHLLL··· |  | 114 |

@@ -71,6 +71,7 @@ export function MapScreen({ worlds, progress, onOpen, onPrint, onPhoto, onGuide 
                 <span class="newcard">Neu: {fresh.map((k) => <span key={k} class="newmini"><Card kind={k} label={false} /></span>)}</span>
               )}
               <span class="count">{stars} von {w.levels.length * 3} Sternen</span>
+              {wi > 0 && fresh.length > 0 && <p class="bogenhint">Am Tisch brauchst du dafür den neuen Kartenbogen (Erwachsene: «Karten und Rätsel ausdrucken»).</p>}
             </div>
             <ol class="path">
               {w.levels.map((l, i) => {
