@@ -52,7 +52,7 @@ svg { display: block; }
 /* Rätsel */
 .level { height: 100%; display: flex; flex-direction: column; }
 .bar { display: flex; align-items: center; gap: 14px; padding: calc(10px + var(--safe-t)) max(3vw, 16px) 10px; background: var(--sun); }
-.bar .title { flex: 1; } .bar small { font-weight: 800; color: var(--soft); font-size: 14px; }
+.bar .title { flex: 1; min-width: 0; } .bar small { font-weight: 800; color: var(--soft); font-size: 14px; }
 .bar h1 { font-size: clamp(24px, 3.4vw, 34px); }
 .bar > .stars { background: #fff; border-radius: 999px; padding: 6px 10px; } /* gelbe Sterne sonst unsichtbar auf gelbem Kopf */
 .round { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; flex: none; }
@@ -358,6 +358,10 @@ button.pick.target, .go.target { position: relative; }
   .hop, .hop .pipshadow, .gshadow { animation: none; }
   .splash .ring, .splash .drop { animation: none; opacity: 1; }
   .splash .ring { transform: scale(1.3); opacity: .7; }
+/* Schmale Bildschirme (iPhone): Knopf im Kopf rutscht in eine eigene Zeile statt über den Titel */
+@media (max-width: 600px) {
+  .bar { flex-wrap: wrap; }
+  .bar > .go { flex: 1 1 100%; }
 }
 
 @media (max-width: 900px), (orientation: portrait) {
