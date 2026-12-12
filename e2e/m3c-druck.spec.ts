@@ -56,7 +56,7 @@ test.beforeEach(async ({ page }) => oeffne(page));
 test.describe('K3 Druck-Bildschirm', () => {
   test('Vorgabe alle Aufgaben; «Keine», einzelne Kachel, «Alle»; Anzahl Blätter', async ({ page }) => {
     const anzahl = page.locator('.pcount');
-    const kacheln = page.getByRole('group', { name: 'Welt 1' }).getByRole('button');
+    const kacheln = page.getByRole('group', { name: 'Welt 1' }).getByRole('button', { name: /^Aufgabe / });
     await expect(kacheln).toHaveCount(WORLD1.length);
     for (const def of WORLD1) await expect(page.getByRole('button', { name: `Aufgabe ${puzzleCode(def.id)} · ${def.title}` })).toHaveAttribute('aria-pressed', 'true');
     await expect(anzahl).toHaveText(`${WORLD1.length} Aufgaben · 1 Blatt`);
@@ -78,6 +78,47 @@ test.describe('K3 Druck-Bildschirm', () => {
     await page.emulateMedia({ media: 'screen' });
     await page.getByRole('button', { name: 'Alle', exact: true }).click();
     await expect(anzahl).toHaveText(`${WORLD1.length} Aufgaben · 1 Blatt`);
+  });
+
+  test('«Alles drucken» nennt die Gesamtzahl der Blätter; Auswahl bleibt nach erneutem Öffnen', async ({ page }) => {
+    await expect(page.getByRole('button', { name: 'Alles drucken · 3 Blätter' })).toBeVisible();
+    await expect(page.locator('.printhelp')).toContainText('druckt die gewählten Aufgaben, das Legeblatt und den Kartenbogen: 3 Blätter');
+    await expect(page.locator('.printhelp')).toContainText('Querformat');
+    await page.getByRole('button', { name: 'Keine', exact: true }).click();
+    await page.getByRole('button', { name: /^Aufgabe 1-2 / }).click();
+    await page.getByRole('button', { name: /^Aufgabe 1-3 / }).click();
+    await expect(page.locator('.pcount')).toHaveText('2 Aufgaben · 1 Blatt');
+    await page.reload();
+    await expect(page.locator('.pcount')).toHaveText('2 Aufgaben · 1 Blatt');
+    await expect(page.getByRole('button', { name: /^Aufgabe 1-3 / })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: /^Aufgabe 1-1 / })).toHaveAttribute('aria-pressed', 'false');
+    await page.getByRole('button', { name: 'Keine', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Alles drucken · 2 Blätter' })).toBeVisible();
+    await drucke(page, 'Alles drucken');
+    await expect(page.locator('.printroot .page')).toHaveCount(2);
+  });
+
+  test('Schere auf dem Aufgabenbogen mindestens 8 mm vom Blattrand', async ({ page }) => {
+    await drucke(page, 'Aufgabenbogen drucken');
+    const boxes = await page.locator('.printroot svg.sheet > g[transform*="scale(0.22)"]').evaluateAll((gs) => gs.map((g) => {
+      const b = g.getBoundingClientRect(), s = g.closest('svg.sheet')!.getBoundingClientRect(), k = 96 / 25.4;
+      return { x: (b.x - s.x) / k, y: (b.y - s.y) / k };
+    }));
+    expect(boxes).toHaveLength(2);
+    for (const b of boxes) expect(Math.min(b.x, b.y)).toBeGreaterThanOrEqual(8 - 0.1);
+  });
+
+  test('eine einzelne Aufgabe drucken: Drucker-Knopf an der Kachel ergibt 1 Blatt mit dieser Karte, Auswahl bleibt', async ({ page }) => {
+    await page.getByRole('button', { name: 'Nur Aufgabe 1-4 drucken' }).click();
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('.printroot .page')).toHaveCount(1);
+    await expect(page.locator('.printroot .taskcard')).toHaveCount(1);
+    await expect(page.locator('.printroot .taskcard')).toHaveAttribute('data-task', 'w1-04');
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __prints: number }).__prints)).toBe(1);
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    await expect(page.locator('.printroot')).toHaveCount(0);
+    await expect(page.locator('.pcount')).toHaveText(`${WORLD1.length} Aufgaben · 1 Blatt`);
+    await expect(page.locator('.printhelp')).toContainText('Aufgaben drucken ist freiwillig');
   });
 
   test('jeder Bereich einzeln: genau eine A4-Seite pro Blatt', async ({ page }) => {

@@ -23,3 +23,7 @@ export const IconImage = () => (
 export const IconGuide = () => (
   <svg viewBox="0 0 24 24" {...P}><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v10a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 3.5V17h-1A1.5 1.5 0 0 1 4 15.5z" /><path d="M9.8 8.6a2.3 2.3 0 1 1 3 2.2c-.6.2-.8.7-.8 1.3" /><circle cx="12" cy="14.4" r=".4" /></svg>
 );
+/** Drucker (Druck-Bildschirm). */
+export const IconPrint = () => (
+  <svg viewBox="0 0 24 24" {...P}><path d="M7 9V3.5h10V9M7 17H4.5A1.5 1.5 0 0 1 3 15.5v-5A1.5 1.5 0 0 1 4.5 9h15a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H17" /><path d="M7 14h10v6.5H7z" /></svg>
+);

@@ -143,6 +143,11 @@ button.pick:disabled { opacity: .4; }
 .tick { flex: none; width: 26px; height: 26px; border-radius: 8px; border: 2px solid #cfc7ab; display: grid; place-items: center; font-weight: 800; font-size: 17px; line-height: 1; }
 .tasktile.on .tick { background: var(--go); border-color: var(--go); color: #fff; }
 .tname { font-weight: 800; font-size: 16px; line-height: 1.2; }
+.tasktiles li { display: flex; gap: 6px; align-items: stretch; }
+.tasktiles li .tasktile { flex: 1; }
+.printone { flex: none; width: 52px; border-radius: 16px; background: #f1ecdc; display: grid; place-items: center; }
+.printone svg { width: 26px; height: 26px; }
+.steps { margin: 0; padding-left: 1.4em; display: grid; gap: 4px; max-width: 90ch; font-size: 17px; }
 .docs { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
 .docs.one { grid-template-columns: minmax(0, 1fr); }
 .docs li { display: grid; gap: 6px; }
@@ -178,7 +183,7 @@ button.pick:disabled { opacity: .4; }
 /* Sucher: Kamerabild vollflächig, Rahmen für das A4-Blatt quer */
 .foto { position: fixed; inset: 0; background: #14122a; color: #fff; overflow: hidden; }
 .foto .feed { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; } /* ganzes Kamerabild sichtbar, wie es der Scanner sieht */
-.foto.cam-none .feed, .foto.cam-starting .feed { visibility: hidden; }
+.foto.cam-none .feed, .foto.cam-denied .feed, .foto.cam-starting .feed { visibility: hidden; }
 .foto .dots { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .foto .dots circle { fill: var(--go); stroke: #fff; stroke-width: 4; }
 .dots .guide { fill: none; stroke: var(--sun); stroke-linecap: round; stroke-linejoin: round; }
@@ -215,6 +220,15 @@ button.pick:disabled { opacity: .4; }
 .hint.info { color: #cfcbe8; min-height: 0; margin-top: 0; }
 .seen .controls .go:disabled { opacity: 1; }
 .seenprog li.on .slotcard { transform: none; box-shadow: 0 0 0 4px var(--sun); }
+/* M3c: Karte, die es in der Aufgabe nicht gibt; Felder jenseits von «höchstens N» */
+.seenprog li.bad .slotcard { box-shadow: 0 0 0 4px #ff5d5d; }
+.seenprog li.bad .slotcard::after { content: '!'; position: absolute; top: -10px; right: -10px; width: 26px; height: 26px; border-radius: 50%;
+  background: #ff5d5d; color: #fff; font-weight: 800; font-size: 17px; line-height: 26px; text-align: center; }
+.seenprog li.over { border-color: #ff8c8c; }
+.seen .controls .go.locked { opacity: .55; }
+.tablehint { margin: 8px 0 0; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: var(--soft); }
+.tablehint svg { width: 20px; height: 20px; flex: none; }
+.adopted { margin: -6px 0 0; text-align: center; color: var(--soft); font-weight: 800; font-size: 17px; }
 /* Auswahl beim Antippen eines Feldes: nur erlaubte Karten plus «leer» */
 .win.picker { color: var(--ink); max-width: 560px; }
 .win.picker h2 { font-size: 30px; }

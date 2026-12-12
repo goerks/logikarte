@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { parseLevelId, puzzleCode } from '../core/codes';
 import type { Level } from '../core/level';
-import { IconBack } from '../ui/icons';
+import { IconBack, IconPrint } from '../ui/icons';
 import { TASK_CARD } from './layout';
 import { CardSheet, LayBoardSheet, PuzzleSheet, TaskSheet } from './Sheets';
 
@@ -9,6 +9,18 @@ type Doc = { id: string; title: string; render: () => preact.JSX.Element };
 
 const PER_SHEET = TASK_CARD.cols * TASK_CARD.rows;
 const sheets = (n: number) => (n === 1 ? '1 Blatt' : `${n} Blätter`);
+
+/** Auswahl merken: gespeichert werden die abgewählten Aufgaben, damit neue Aufgaben gewählt erscheinen. */
+const STORE_KEY = 'logikarte.druck.v1';
+function loadOff(): Set<string> {
+  try {
+    const v = JSON.parse(localStorage.getItem(STORE_KEY) ?? 'null') as { off?: unknown } | null;
+    return new Set(Array.isArray(v?.off) ? v.off.filter((x): x is string => typeof x === 'string') : []);
+  } catch { return new Set(); }
+}
+function saveOff(off: string[]) {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ off })); } catch { /* privater Modus: Auswahl gilt nur jetzt */ }
+}
 
 /** Druck auslösen: Blätter in .printroot rendern, dann window.print(); nach dem Druck wieder weg. */
 function usePrint() {
@@ -32,8 +44,13 @@ function PrintRoot({ docs, ids }: { docs: Doc[]; ids: string[] }) {
  * Jedes Blatt ist eine A4-Seite quer.
  */
 export function PrintScreen({ levels, onBack }: { levels: Level[]; onBack(): void }) {
-  // Vorgabe: alle Aufgaben
-  const [sel, setSel] = useState<Set<string>>(() => new Set(levels.map((l) => l.def.id)));
+  // Vorgabe: alle Aufgaben; die letzte Auswahl bleibt gespeichert
+  const [sel, setSelState] = useState<Set<string>>(() => { const off = loadOff(); return new Set(levels.map((l) => l.def.id).filter((id) => !off.has(id))); });
+  const setSel = (f: Set<string> | ((s: Set<string>) => Set<string>)) => setSelState((s) => {
+    const n = typeof f === 'function' ? f(s) : f;
+    saveOff(levels.map((l) => l.def.id).filter((id) => !n.has(id)));
+    return n;
+  });
   const chosen = levels.filter((l) => sel.has(l.def.id));
   const taskDocs: Doc[] = useMemo(() => {
     const out: Doc[] = [];
@@ -47,6 +64,10 @@ export function PrintScreen({ levels, onBack }: { levels: Level[]; onBack(): voi
   const cards: Doc = { id: 'karten', title: 'Kartenbogen', render: () => <CardSheet /> };
   const docs = [...taskDocs, lay, cards];
   const [printing, setPrinting] = usePrint();
+  // Eine einzelne Aufgabe direkt drucken (1 Blatt), unabhängig von der Auswahl
+  const [single, setSingle] = useState<Level | null>(null);
+  const singleDoc: Doc | null = single && { id: 'einzeln', title: `Aufgabe ${puzzleCode(single.def.id)}`, render: () => <TaskSheet levels={[single]} n={1} /> };
+  useEffect(() => { if (!printing) setSingle(null); }, [printing]);
 
   const worlds = [...new Set(levels.map((l) => parseLevelId(l.def.id).world))];
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
@@ -63,11 +84,17 @@ export function PrintScreen({ levels, onBack }: { levels: Level[]; onBack(): voi
       <header class="bar">
         <button class="round ghost" onClick={onBack} aria-label="Zur Weltkarte"><IconBack /></button>
         <div class="title"><small>Für Erwachsene</small><h1>Zum Ausdrucken</h1></div>
-        <button class="go small" onClick={() => setPrinting(docs.map((d) => d.id))}>Alles drucken</button>
+        <button class="go small" onClick={() => setPrinting(docs.map((d) => d.id))}>Alles drucken · {sheets(docs.length)}</button>
       </header>
       <section class="printhelp">
-        <p><strong>So klappt es:</strong> Alle Blätter A4 quer drucken, am besten in Originalgrösse (100 %). «An Seite anpassen» geht auch. Das Lineal auf dem Kartenbogen ist bei 100 % genau 10 cm lang.</p>
-        <p><strong>So wird gespielt:</strong> Aufgabenkarten und Karten ausschneiden. Das Kind legt eine Aufgabenkarte in das Feld oben links auf dem Legeblatt, legt seine Karten der Reihe nach in die Felder und tippt in der App auf «Foto». Das Legeblatt passt zu allen Aufgaben.</p>
+        <ol class="steps">
+          <li><strong>Kartenbogen und Legeblatt</strong> einmal drucken und die Karten ausschneiden.</li>
+          <li><strong>Aufgaben drucken ist freiwillig</strong> – jede Aufgabe lässt sich auch am iPad anzeigen (Rätsel öffnen). Eine einzelne Aufgabe druckt der kleine Drucker-Knopf neben der Kachel.</li>
+          <li><strong>Am Tisch lösen:</strong> Aufgabenkarte ins Feld oben links, Karten der Reihe nach in die Felder des Legeblatts.</li>
+          <li><strong>Prüfen:</strong> In der App «Foto» tippen und das Legeblatt fotografieren. Ist die Aufgabe am iPad offen, braucht es keine Aufgabenkarte.</li>
+        </ol>
+        <p><strong>So klappt es:</strong> Alle Blätter A4 quer drucken, am besten in Originalgrösse (100 %). Im Druckdialog Querformat («Quer») wählen, falls nötig. «An Seite anpassen» geht auch. Das Lineal auf dem Kartenbogen ist bei 100 % genau 10 cm lang.</p>
+        <p><strong>«Alles drucken»</strong> druckt die gewählten Aufgaben, das Legeblatt und den Kartenbogen: {sheets(docs.length)}.</p>
         <p><strong>Fotos bleiben auf dem iPad:</strong> Die App erkennt die Karten direkt auf dem Gerät. Fotos werden weder gespeichert noch verschickt.</p>
       </section>
 
@@ -96,6 +123,7 @@ export function PrintScreen({ levels, onBack }: { levels: Level[]; onBack(): voi
                       <span class="codebadge">{code}</span>
                       <span class="tname">{l.def.title}</span>
                     </button>
+                    <button class="printone" onClick={() => { setSingle(l); setPrinting(['einzeln']); }} aria-label={`Nur Aufgabe ${code} drucken`}><IconPrint /></button>
                   </li>
                 );
               })}
@@ -121,7 +149,7 @@ export function PrintScreen({ levels, onBack }: { levels: Level[]; onBack(): voi
           <ul class="docs one">{thumb(cards)}</ul>
         </section>
       </div>
-      {printing && <PrintRoot docs={docs} ids={printing} />}
+      {printing && <PrintRoot docs={singleDoc ? [...docs, singleDoc] : docs} ids={printing} />}
     </div>
   );
 }

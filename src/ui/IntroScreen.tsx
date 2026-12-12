@@ -70,13 +70,14 @@ function ArtTable() {
           {cells}
           <polygon points="102,85 104,90 109,90 105,93 107,98 102,95 97,98 99,93 95,90 100,90" fill="#ffd23f" stroke="#1d1a3a" stroke-width="1" />
         </g>
-        {Array.from({ length: 10 }, (_, i) => (
-          <rect key={i} x={140 + (i % 5) * 27} y={56 + Math.floor(i / 5) * 38} width="24" height="33" rx="4" fill="#f4f1ff" stroke="#8d88b8" stroke-width="1.5" stroke-dasharray="4 3" />
+        {/* 15 Felder wie auf dem echten Legeblatt */}
+        {Array.from({ length: 15 }, (_, i) => (
+          <rect key={i} x={138 + (i % 5) * 26} y={50 + Math.floor(i / 5) * 33} width="23" height="30" rx="4" fill="#f4f1ff" stroke="#8d88b8" stroke-width="1.5" stroke-dasharray="4 3" />
         ))}
         {laid.map((k, i) => (
-          <g key={i} transform={`translate(${140 + i * 27} 56) rotate(${[-4, 3, -2, 5][i]} 12 16)`}>
-            <rect width="24" height="33" rx="4" fill={COLOR[k]} />
-            <svg x="3" y="5" width="18" height="18" viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">{ICON[k]}</svg>
+          <g key={i} transform={`translate(${138 + i * 26} 50) rotate(${[-4, 3, -2, 5][i]} 11.5 15)`}>
+            <rect width="23" height="30" rx="4" fill={COLOR[k]} />
+            <svg x="3" y="4" width="17" height="17" viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">{ICON[k]}</svg>
           </g>
         ))}
       </g>

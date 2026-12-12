@@ -189,16 +189,19 @@ test.describe('Kamera', () => {
   });
 
   test('K3: Kamera im Sucher von 1-1 sieht Blatt 1-3: Frage nach dem Wechsel, Kamera aus', async () => {
-    test.setTimeout(60_000);
+    // Unter Last (parallele Läufe) braucht die Erkennung von 3 Kamerabildern im Worker länger (Befund 9 M3c):
+    // grosszügige Zeitgrenzen, Prüfinhalt unverändert.
+    test.setTimeout(120_000);
     const { page } = await mitKamera('w1-03-02');
     await page.goto('./#foto/w1-01');
     await page.reload();
-    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Das ist Rätsel 1-3. Dorthin wechseln?' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.foto.cam-on')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Das ist Rätsel 1-3. Dorthin wechseln?' })).toBeVisible({ timeout: 60_000 });
     await foto(page, 'frage-wechsel');
     expect((await spuren(page)).every((s) => s === 'ended')).toBe(true);
     await page.getByRole('button', { name: 'Nein, nochmal' }).click();
     // Kamera startet wieder für den neuen Versuch
-    await expect.poll(() => spuren(page), { timeout: 10_000 }).toEqual(['ended', 'live']);
+    await expect.poll(() => spuren(page), { timeout: 20_000 }).toEqual(['ended', 'live']);
   });
 
   test('Kamera wird beim Verlassen (Zurück) und bei «Nochmal fotografieren» wirklich gestoppt', async () => {
@@ -255,7 +258,8 @@ test('K1: Kamera verweigert → freundliche Meldung, «Foto auswählen» als Hau
   });
   await page.goto('./#foto');
   await page.reload();
-  await expect(page.getByText('Hier gibt es keine Kamera. Du kannst ein Foto auswählen.')).toBeVisible();
+  // M3c K7: abgelehnte Erlaubnis hat einen eigenen Text (nicht «keine Kamera»)
+  await expect(page.getByText('Die Kamera ist nicht erlaubt. Erlaube sie in den Einstellungen (Safari → Kamera). Du kannst auch ein Foto auswählen.')).toBeVisible();
   const pick = page.getByRole('button', { name: 'Foto auswählen', exact: true });
   await expect(pick).toBeVisible();
   await expect(pick).not.toHaveClass(/\balt\b/);

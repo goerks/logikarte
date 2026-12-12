@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { puzzleCode } from '../src/core/codes';
 import { WORLD1 } from '../src/content/world1';
@@ -58,7 +58,8 @@ test('M3c Legeblatt: keine Aufgabenkarte im Feld oder zwei verschiedene: kindger
   for (const [r, text] of [
     [{ ...ergebnis(null, [], [{ kind: 'noTask' }]), sheet: 'lay' }, 'Lege die Aufgabenkarte in das Feld oben links.'],
     [{ ...ergebnis(null, [], [{ kind: 'noLevel' }]), sheet: 'lay' }, 'Ich sehe nicht, welche Aufgabe das ist. Liegt genau eine Aufgabenkarte im Feld oben links?'],
-    [{ ...ergebnis(null, [], [{ kind: 'unknownLevel', id: 'w9-01' }]), sheet: 'lay' }, 'Ich sehe nicht, welche Aufgabe das ist. Liegt genau eine Aufgabenkarte im Feld oben links?'],
+    // Befund 2 M3c: unbekannte Aufgabenkarte kommt mit levelId null, trotzdem «kenne ich nicht»
+    [{ ...ergebnis(null, [], [{ kind: 'unknownLevel', id: 'w9-01' }]), sheet: 'lay' }, 'Diese Aufgabenkarte kenne ich nicht. Ist sie aus dieser App gedruckt?'],
     [{ ...ergebnis('w9-01', [], [{ kind: 'unknownLevel', id: 'w9-01' }]), sheet: 'lay' }, 'Diese Aufgabenkarte kenne ich nicht. Ist sie aus dieser App gedruckt?']
   ] as const) {
     await scannerLiefert(page, r);
@@ -254,4 +255,119 @@ test('echtes Korpusbild ohne Rätselblatt ergibt eine Meldung, kein Rätsel (K6)
   await waehleFoto(page, leer[0].jpg);
   expect(await warteAufFoto(page)).toBe(false);
   await expect(page.getByRole('status')).toHaveText(/Ich finde kein Legeblatt|Ich sehe nicht, welche|Lege die Aufgabenkarte|Das ist der Kartenbogen/);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// M3c Korrektur: Legeblatt mit 15 Feldern in der Bestätigung
+// ---------------------------------------------------------------------------------------------------------------
+
+const legeblatt = (id: string | null, felder: Parameters<typeof ergebnis>[1], warnungen: Parameters<typeof ergebnis>[2] = []) => {
+  const r = { ...ergebnis(id, [...felder, ...Array(15 - felder.length).fill(null)], warnungen), sheet: 'lay' as const };
+  if (!id) r.corners = [[100, 100], [1500, 100], [1500, 1000], [100, 1000]];
+  return r;
+};
+
+test('Befund 1: mehr Karten als erlaubt (1-1: 8 statt 6): alle Felder sichtbar, Hinweis, «Los» erst nach Wegnehmen', async ({ page }) => {
+  await scannerLiefert(page, legeblatt('w1-01', Array(8).fill('move')));
+  await page.goto('./#foto');
+  await waehleFoto(page);
+  await expect(page.getByRole('heading', { name: 'Ich sehe 8 Karten' })).toBeVisible();
+  await expect(page.locator('.seenprog li')).toHaveCount(8);
+  const text = 'Das sind 8 Karten. Bei dieser Aufgabe darfst du höchstens 6 Karten legen. Nimm 2 weg.';
+  await expect(page.getByRole('status')).toHaveText(text);
+  await page.waitForTimeout(500); // Sperre nach dem Erscheinen
+  await los(page).click();
+  await expect(page.getByRole('heading', { name: 'Ich sehe 8 Karten' })).toBeVisible(); // bleibt in der Bestätigung
+  await expect(page.locator('.seenprog li.err')).toHaveCount(2);
+  for (const n of [8, 7]) {
+    await feld(page, n).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'leer', exact: true }).click();
+  }
+  await expect(page.getByRole('heading', { name: 'Deine Karten: 6' })).toBeVisible();
+  await los(page).click();
+  await expect(page).toHaveURL(/#w1-01$/);
+  await expect(page.locator('.prog .slotcard')).toHaveCount(6);
+});
+
+test('Befund 1: Lücke, Karte in Feld 7 bei höchstens 6 geht nicht verloren', async ({ page }) => {
+  await scannerLiefert(page, legeblatt('w1-01', ['move', 'move', null, 'move', 'move', null, 'move']));
+  await page.goto('./#foto');
+  await waehleFoto(page);
+  await expect(page.getByRole('heading', { name: 'Ich sehe 5 Karten' })).toBeVisible();
+  await expect(page.locator('.seenprog li')).toHaveCount(7);
+  await expect(page.getByText('Die Felder 3 und 6 sind leer. Die Karten danach rücken nach vorne.')).toBeVisible();
+  await page.waitForTimeout(500);
+  await los(page).click();
+  await expect(page.locator('.prog .slotcard')).toHaveCount(5);
+});
+
+test('Befund 6: Karte, die es in der Aufgabe nicht gibt, ist markiert; «Los» erst nach Korrektur', async ({ page }) => {
+  await scannerLiefert(page, legeblatt('w1-02', ['move', 'move', 'pick', 'move']));
+  await page.goto('./#foto');
+  await waehleFoto(page);
+  const text = 'Die Apfel-Karte gibt es bei dieser Aufgabe nicht. Tippe Feld 3 an und wähle eine andere Karte.';
+  await expect(page.getByRole('status')).toHaveText(text);
+  await expect(page.locator('.seenprog li.bad')).toHaveCount(1);
+  await expect(feld(page, 3)).toHaveAccessibleName(/^Feld 3: Apfel, gibt es bei dieser Aufgabe nicht\./);
+  await page.waitForTimeout(500);
+  await los(page).click();
+  await expect(page).toHaveURL(/#foto$/);
+  await expect(page.locator('.seenprog li.err')).toHaveCount(1);
+  await feld(page, 3).click();
+  const wahl = page.getByRole('dialog');
+  await expect(wahl.getByRole('button', { name: 'Apfel', exact: true })).toHaveCount(0);
+  await wahl.getByRole('button', { name: 'vor', exact: true }).click();
+  await expect(page.locator('.seenprog li.bad')).toHaveCount(0);
+  await los(page).click();
+  await expect(page).toHaveURL(/#w1-02$/);
+});
+
+test('Testspielerin: Foto ohne Aufgabenkarte aus Rätsel 1-4 nimmt 1-4; von der Weltkarte aus Meldung', async ({ page }) => {
+  await scannerLiefert(page, legeblatt(null, ['move', 'move', 'pick'], [{ kind: 'noTask' }]));
+  await page.goto('./#foto/w1-04');
+  await page.reload();
+  await waehleFoto(page);
+  await expect(page.getByRole('heading', { name: 'Ich sehe 3 Karten' })).toBeVisible();
+  await expect(page.getByText('Aufgabe 1-4 vom iPad')).toBeVisible();
+  await expect(page.getByRole('heading', { name: WORLD1[3].title })).toBeVisible();
+
+  await page.goto('./#foto');
+  await page.reload();
+  await waehleFoto(page);
+  await expect(page.getByRole('status')).toHaveText('Lege die Aufgabenkarte in das Feld oben links.');
+
+  // zwei Aufgabenkarten im Feld bleiben eine Meldung, auch aus dem Rätsel heraus
+  await scannerLiefert(page, legeblatt(null, ['move'], [{ kind: 'noLevel' }]));
+  await page.goto('./#foto/w1-04');
+  await page.reload();
+  await waehleFoto(page);
+  await expect(page.getByRole('status')).toHaveText('Ich sehe nicht, welche Aufgabe das ist. Liegt genau eine Aufgabenkarte im Feld oben links?');
+});
+
+test('K7: Kamera-Erlaubnis abgelehnt hat einen eigenen Text, «Foto auswählen» bleibt', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: () => Promise.reject(new DOMException('abgelehnt', 'NotAllowedError')) }
+    });
+  });
+  await page.goto('./#foto');
+  await page.reload();
+  await expect(page.getByText('Die Kamera ist nicht erlaubt. Erlaube sie in den Einstellungen (Safari → Kamera). Du kannst auch ein Foto auswählen.')).toBeVisible();
+  await expect(page.getByText('Hier gibt es keine Kamera.', { exact: false })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Foto auswählen', exact: true })).toBeVisible();
+});
+
+test('Aufgabe am iPad: echtes Legeblatt-Foto ohne Aufgabenkarte aus Rätsel 1-4 → Bestätigung für 1-4', async ({ page }) => {
+  const bild = fileURLToPath(new URL('../test-fotos/legeblatt/ohne-aufgabe-1.jpg', import.meta.url));
+  test.skip(!existsSync(bild), 'Korpusbild fehlt');
+  await page.getByRole('button', { name: /^Rätsel 1-4:/ }).click();
+  await expect(page.getByText('Am Tisch: Karten aufs Legeblatt legen, dann «Foto». Die Aufgabe siehst du hier.')).toBeVisible();
+  await page.getByRole('button', { name: 'Foto', exact: true }).click();
+  await expect(page.getByText('Lege deine Karten aufs Legeblatt und fotografiere es. Eine Aufgabenkarte brauchst du nicht.')).toBeVisible();
+  await waehleFoto(page, bild);
+  await expect(page.getByRole('heading', { name: /^Ich sehe / })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Aufgabe 1-4 vom iPad')).toBeVisible();
+  await expect(page.getByRole('heading', { name: WORLD1[3].title })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0); // keine Wechsel-Frage
 });

@@ -245,13 +245,14 @@ test.describe('Erkennung Legeblatt mit echtem Scanner', () => {
   });
 
   test('Korpusbild mit Karten jenseits von maxCards (w1-02-02: Karten bis Feld 12, 1-2 erlaubt 9): Bestätigung muss es zeigen', async ({ page }) => {
-    test.fail(!process.env.ZEIGE_BEFUND, 'Befund 1: Karten in Feldern > maxCards verschwinden ohne Hinweis (SeenScreen.tsx:50)');
     const b = LEGE.find((x) => x.jpg.endsWith('w1-02-02.jpg'))!;
     expect(lastCard(b.slots)).toBeGreaterThanOrEqual(maxOf('w1-02'));
     await page.goto('./#foto');
     await waehleFoto(page, b.jpg);
     expect(await warteAufFoto(page)).toBe(true);
-    await expect(page.getByText(/höchstens 9 Karten|mehr als 9 Karten|zu viele Karten|Feld 1[0-5]/)).toBeVisible({ timeout: 2000 });
+    // 9 Karten in den Feldern 3–12 (Lücken), 1-2 erlaubt 9: alle Felder bis 12 sichtbar, keine Karte geht verloren
+    await expect(page.getByRole('button', { name: /^Feld 12: / })).toBeVisible({ timeout: 2000 });
+    await expect(page.getByRole('heading', { name: `Ich sehe ${b.slots.filter(Boolean).length} Karten` })).toBeVisible();
   });
 });
 
@@ -386,13 +387,11 @@ test.describe('Szenen Legeblatt (echte Erkennung)', () => {
   });
 
   test('mehr Karten als maxCards (1-1: 8 statt höchstens 6) → Bestätigung zeigt es, kein stilles Weglassen', async ({ page }) => {
-    test.fail(!process.env.ZEIGE_BEFUND, 'Befund 1: SeenScreen kürzt auf maxCards (SeenScreen.tsx:50), Karten 7 und 8 verschwinden ohne Hinweis');
     expect(await scanneSzene(page, { tasks: [imFeld('w1-01')], cards: inFelder(Array(8).fill('move')) })).toBe(true);
     await expect(page.getByText(/höchstens 6 Karten|mehr als 6 Karten|zu viele Karten/)).toBeVisible({ timeout: 2000 });
   });
 
   test('Lücke vor maxCards: 5 Karten in Feldern 1, 2, 4, 5, 7 (1-1 erlaubt 6) → keine Karte geht verloren', async ({ page }) => {
-    test.fail(!process.env.ZEIGE_BEFUND, 'Befund 1: Feld 7 liegt jenseits von maxCards und wird ohne Hinweis abgeschnitten');
     expect(await scanneSzene(page, { tasks: [imFeld('w1-01')], cards: inFelder(['move', 'move', null, 'move', 'move', null, 'move']) })).toBe(true);
     await expect(page.getByRole('heading', { name: 'Ich sehe 5 Karten' })).toBeVisible({ timeout: 2000 });
   });

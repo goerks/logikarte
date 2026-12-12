@@ -41,15 +41,27 @@ export function scanMessage(r: ScanResult, known: (id: string) => boolean, live 
       ? `Ich sehe die Ecke ${names[0]} nicht.`
       : `Ich sehe die Ecken ${names.slice(0, -1).join(', ')} und ${names[names.length - 1]} nicht.`;
   }
-  if (w.some((x) => x.kind === 'noTask')) return 'Lege die Aufgabenkarte in das Feld oben links.';
+  // noTask mit levelId: Rätsel aus dem offenen Sucher übernommen (adoptTask), keine Meldung
+  if (w.some((x) => x.kind === 'noTask') && !r.levelId) return 'Lege die Aufgabenkarte in das Feld oben links.';
+  const unknown = w.find((x) => x.kind === 'unknownLevel');
+  if (unknown || (r.levelId && !known(r.levelId))) return 'Diese Aufgabenkarte kenne ich nicht. Ist sie aus dieser App gedruckt?';
   if (w.some((x) => x.kind === 'noLevel') || !r.levelId) {
     // altes Rätselblatt (schon gedruckt): Rätselmarker unten in der Mitte
     if (r.sheet === 'puzzle') return 'Ich sehe nicht, welches Rätsel das ist. Ist das Quadrat unten in der Mitte frei?';
     return 'Ich sehe nicht, welche Aufgabe das ist. Liegt genau eine Aufgabenkarte im Feld oben links?';
   }
-  if (w.some((x) => x.kind === 'unknownLevel') || !known(r.levelId)) return 'Diese Aufgabenkarte kenne ich nicht. Ist sie aus dieser App gedruckt?';
   if (live) return 'Gut so! Halte noch kurz still …';
   return 'Ich kann die Felder nicht lesen. Probiere es nochmal von oben.';
+}
+
+/**
+ * Legeblatt ohne Aufgabenkarte, aber der Sucher wurde aus einem Rätsel geöffnet und die Felder sind gelesen:
+ * dann gilt das offene Rätsel. Die Warnung noTask bleibt stehen (die Bestätigung sagt «Aufgabe 1-4 vom iPad»).
+ * Zwei Aufgabenkarten im Feld (noLevel) bleiben eine Meldung.
+ */
+export function adoptTask(r: ScanResult, current: string | undefined): ScanResult {
+  if (!current || r.levelId || !r.slots.length || !r.warnings.some((w) => w.kind === 'noTask')) return r;
+  return { ...r, levelId: current };
 }
 
 /** Ein gewähltes Foto reicht für die Bestätigung: bekanntes Rätsel und gelesene Felder. */
@@ -87,7 +99,7 @@ async function loadFile(file: File, canvas: HTMLCanvasElement): Promise<ScanImag
 }
 
 type View = { v: 'live' } | { v: 'ask'; result: ScanResult } | { v: 'seen'; result: ScanResult };
-type Cam = 'starting' | 'on' | 'none';
+type Cam = 'starting' | 'on' | 'none' | 'denied';
 interface Overlay { w: number; h: number; corners: ([number, number] | null)[] }
 interface Size { w: number; h: number }
 
@@ -168,7 +180,7 @@ export function FotoScreen({ levels, current, onBack, onRun }: Props) {
       if (img) {
         const size = { w: img.width, h: img.height };
         try {
-          const r = await scan(img);
+          const r = adoptTask(await scan(img), current?.def.id);
           if (stopped || busyRef.current || doneRef.current) return void (timer = window.setTimeout(loop, FRAME_MS));
           setOverlay({ ...size, corners: r.corners });
           setMsg(scanMessage(r, known));
@@ -190,8 +202,10 @@ export function FotoScreen({ levels, current, onBack, onRun }: Props) {
           audio: false,
           video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
         });
-      } catch {
-        if (!stopped) setCam('none');
+      } catch (e) {
+        // Erlaubnis abgelehnt ist etwas anderes als «keine Kamera»: Erwachsene können es in den Einstellungen ändern.
+        const denied = e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+        if (!stopped) setCam(denied ? 'denied' : 'none');
         return;
       }
       if (stopped) { stream.getTracks().forEach((t) => t.stop()); return; }
@@ -226,7 +240,7 @@ export function FotoScreen({ levels, current, onBack, onRun }: Props) {
     try {
       const img = await loadFile(file, getCanvas());
       if (!img) throw new Error('leer');
-      const r = await scan(img);
+      const r = adoptTask(await scan(img), current?.def.id);
       if (!alive.current || doneRef.current) return;
       setOverlay(null);
       if (usable(r, known)) finish(vote([r]));
@@ -270,23 +284,34 @@ export function FotoScreen({ levels, current, onBack, onRun }: Props) {
         </div>
       </header>
 
-      {cam === 'none' && (
+      {(cam === 'none' || cam === 'denied') && (
         <div class="nocam">
           <svg viewBox="0 0 120 90" aria-hidden="true" class="nocamart">
+            {/* Legeblatt: Ecken, Aufgabenfeld mit Aufgabenkarte oben links, Felder mit Karten rechts */}
             <rect x="6" y="14" width="108" height="70" rx="8" fill="#fff" stroke="#1d1a3a" stroke-width="4" />
-            {[[16, 24], [92, 24], [92, 62], [16, 62]].map(([x, y], i) => <rect key={i} x={x} y={y} width="12" height="12" fill="#1d1a3a" />)}
-            <rect x="40" y="34" width="14" height="18" rx="3" fill="#118ab2" />
-            <rect x="58" y="34" width="14" height="18" rx="3" fill="#ff8c42" />
-            <rect x="76" y="34" width="14" height="18" rx="3" fill="#7b5cd6" opacity=".35" />
+            {[[13, 20], [99, 20], [99, 70], [13, 70]].map(([x, y], i) => <rect key={i} x={x} y={y} width="8" height="8" fill="#1d1a3a" />)}
+            <rect x="14" y="31" width="30" height="35" rx="3" fill="#fffbea" stroke="#8d88b8" stroke-width="1.4" stroke-dasharray="3 2" />
+            <g transform="rotate(-4 29 48)">
+              <rect x="17" y="34" width="24" height="29" rx="2" fill="#fff" stroke="#1d1a3a" stroke-width="1.4" />
+              <rect x="19.5" y="36.5" width="8" height="5" rx="1.2" fill="#ffd23f" />
+              <rect x="19.5" y="44" width="19" height="12" fill="#93d56d" />
+            </g>
+            {Array.from({ length: 10 }, (_, i) => (
+              <rect key={i} x={50 + (i % 5) * 10} y={31 + Math.floor(i / 5) * 13} width="8.6" height="11.4" rx="1.6" fill="#f4f1ff" stroke="#8d88b8" stroke-width="0.8" stroke-dasharray="2 1.4" />
+            ))}
+            {['#118ab2', '#ff8c42', '#118ab2'].map((c, i) => <rect key={i} x={50 + i * 10} y="31" width="8.6" height="11.4" rx="1.6" fill={c} />)}
           </svg>
-          <p>Hier gibt es keine Kamera. Du kannst ein Foto auswählen.</p>
+          <p>{cam === 'denied'
+            ? 'Die Kamera ist nicht erlaubt. Erlaube sie in den Einstellungen (Safari → Kamera). Du kannst auch ein Foto auswählen.'
+            : 'Hier gibt es keine Kamera. Du kannst ein Foto auswählen.'}</p>
         </div>
       )}
 
       <div class="fbottom">
         <p class="fmsg" role="status">{cam === 'starting' && msg === HOLD_HINT ? 'Kamera startet …' : msg}</p>
         {cam === 'on' && msg !== HOLD_HINT && <p class="fhold">{HOLD_HINT}</p>}
-        <button class={`go ${cam === 'none' ? '' : 'alt'} pickfoto`} onClick={() => fileInput.current?.click()} disabled={busy}>
+        {code && <p class="fhold">Lege deine Karten aufs Legeblatt und fotografiere es. Eine Aufgabenkarte brauchst du nicht.</p>}
+        <button class={`go ${cam === 'none' || cam === 'denied' ? '' : 'alt'} pickfoto`} onClick={() => fileInput.current?.click()} disabled={busy}>
           <IconImage /> Foto auswählen
         </button>
         <input ref={fileInput} type="file" accept="image/*" class="sr" tabIndex={-1} aria-hidden="true" onChange={onFile} />

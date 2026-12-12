@@ -54,7 +54,7 @@ export function CardSheet() {
       <text x={x0} y="16" font-size="8" font-weight="800" font-family="Fredoka, Nunito, sans-serif" fill={INK}>Logikarte · Karten</text>
       <text x={x0 + gw} y="16" text-anchor="end" font-size="3.6" fill={INK}>Entlang der grauen Linien ausschneiden.</text>
       {kinds.map((k, i) => <PrintCard key={i} kind={k} x={x0 + (i % CARD_GRID.cols) * CARD.w} y={y0 + Math.floor(i / CARD_GRID.cols) * CARD.h} />)}
-      <g stroke="#9a96b0" stroke-width="0.25" stroke-dasharray="1.5 1.2">
+      <g class="cutlines" stroke="#9a96b0" stroke-width="0.25" stroke-dasharray="1.5 1.2">
         {Array.from({ length: CARD_GRID.cols + 1 }, (_, i) => <line key={`v${i}`} x1={x0 + i * CARD.w} y1={y0 - 3} x2={x0 + i * CARD.w} y2={y0 + gh + 3} />)}
         {Array.from({ length: CARD_GRID.rows + 1 }, (_, i) => <line key={`h${i}`} x1={x0 - 3} y1={y0 + i * CARD.h} x2={x0 + gw + 3} y2={y0 + i * CARD.h} />)}
       </g>
@@ -182,8 +182,9 @@ export function TaskSheet({ levels, n }: { levels: Level[]; n: number }) {
         {Array.from({ length: TASK_CARD.cols - 1 }, (_, i) => <line key={`v${i}`} x1={(i + 1) * TASK_CARD.w} y1="0" x2={(i + 1) * TASK_CARD.w} y2={PAGE.h} />)}
         {Array.from({ length: TASK_CARD.rows - 1 }, (_, i) => <line key={`h${i}`} x1="0" y1={(i + 1) * TASK_CARD.h} x2={PAGE.w} y2={(i + 1) * TASK_CARD.h} />)}
       </g>
-      <Scissors x={TASK_CARD.w - 2.6} y={4} />
-      <Scissors x={4} y={TASK_CARD.h - 2.6} rot={-90} />
+      {/* Scheren mindestens 8 mm vom Blattrand (sonst im unbedruckbaren Rand) */}
+      <Scissors x={TASK_CARD.w - 2.6} y={8} />
+      <Scissors x={8} y={TASK_CARD.h - 2.6} rot={-90} />
     </Page>
   );
 }
@@ -191,7 +192,7 @@ export function TaskSheet({ levels, n }: { levels: Level[]; n: number }) {
 /** Kleine Schere auf der Schneidlinie. */
 function Scissors({ x, y, rot = 90 }: { x: number; y: number; rot?: number }) {
   return (
-    <g transform={`translate(${x + 2.6} ${y + 2.6}) rotate(${rot}) scale(0.22)`} fill="none" stroke="#9a96b0" stroke-width="2.4" stroke-linecap="round">
+    <g class="scissors" transform={`translate(${x + 2.6} ${y + 2.6}) rotate(${rot}) scale(0.22)`} fill="none" stroke="#9a96b0" stroke-width="2.4" stroke-linecap="round">
       <rect x="-12" y="-12" width="24" height="24" fill="#fff" stroke="none" />
       <circle cx="-6" cy="7" r="4" /><circle cx="6" cy="7" r="4" />
       <path d="M-3.5 4 7-10M3.5 4-7-10" />

@@ -13,7 +13,7 @@ Lauf reproduzierbar). Legeblatt und Aufgabenkarten kommen aus dem echten Druck-B
   Der Scanner wurde zwischen den Auswertungen nicht verändert; beide Stände: 0 falsche Karten oder Rätsel.
 - Szenen: Aufgabenkarte im Aufgabenfeld um ±5 mm verschoben und ±8° gedreht, mit eigenem Druckmassstab;
   manchmal 1–2 weitere Aufgabenkarten neben dem Blatt (müssen ignoriert werden); einige Bilder ohne Aufgabenkarte
-  im Feld (Erwartung `noTask`, keine Felder); Karten schief, mit Lücken, verkehrt, selten eine Karte mehr als
+  im Feld (Erwartung `noTask`, kein Rätsel, 15 Felder gelesen); Karten schief, mit Lücken, verkehrt, selten eine Karte mehr als
   `maxCards` (wird normal gemeldet); verdeckte Ecke (Rückfall über drei Eckmarker).
 - Grenzen wie M3: 0 falsche Karten oder Rätsel, höchstens 2 % unerkannte Felder (alle 15 Felder gezählt),
   Bilder ohne Aufgabenkarte geben `noTask`, Median der Laufzeit unter 600 ms (Maximum nur berichtet).
@@ -27,8 +27,8 @@ Lauf reproduzierbar). Legeblatt und Aufgabenkarten kommen aus dem echten Druck-B
 - Unerkannte Felder («?» oder Karte übersehen): 4 = 0.63 %
 - Trefferquote Felder: 99.37 %
 - Unerkannt bezogen auf gelegte Karten: 4 von 284 = 1.41 %
-- Ohne Aufgabenkarte im Feld richtig «noTask»: ja
-- Laufzeit pro Bild (Node, 1600×1200): Median 179 ms, Mittel 181 ms, Maximum 327 ms
+- Ohne Aufgabenkarte im Feld richtig «noTask» (kein Rätsel, 15 Felder gelesen): ja
+- Laufzeit pro Bild (Node, 1600×1200): Median 177 ms, Mittel 191 ms, Maximum 386 ms
 
 ## Ergebnis Legeblatt-Prüfsatz
 
@@ -38,8 +38,8 @@ Lauf reproduzierbar). Legeblatt und Aufgabenkarten kommen aus dem echten Druck-B
 - Unerkannte Felder («?» oder Karte übersehen): 0 = 0.00 %
 - Trefferquote Felder: 100.00 %
 - Unerkannt bezogen auf gelegte Karten: 0 von 104 = 0.00 %
-- Ohne Aufgabenkarte im Feld richtig «noTask»: ja
-- Laufzeit pro Bild (Node, 1600×1200): Median 194 ms, Mittel 200 ms, Maximum 332 ms
+- Ohne Aufgabenkarte im Feld richtig «noTask» (kein Rätsel, 15 Felder gelesen): ja
+- Laufzeit pro Bild (Node, 1600×1200): Median 226 ms, Mittel 224 ms, Maximum 362 ms
 
 ## Zusammensetzung Legeblatt
 
@@ -79,73 +79,73 @@ Felder: V vor, L links, R rechts, A Apfel, · leer, ? unsicher.
 
 | Bild | Rätsel | erwartet | erkannt | Hinweise | ms |
 |---|---|---|---|---|---|
-| ohne-aufgabe-1.jpg | – |  |  | noTask | 178 |
-| ohne-aufgabe-2.jpg | – |  |  | noTask | 187 |
-| ohne-aufgabe-3.jpg | – |  |  | noTask | 255 |
-| w1-01-01.jpg | w1-01 | ·VV············ | ·VV············ |  | 218 |
+| ohne-aufgabe-1.jpg | – |  | LAVLVRRRV······ | noTask | 240 |
+| ohne-aufgabe-2.jpg | – |  | ·R··L·V?V·V·V·· | noTask | 280 |
+| ohne-aufgabe-3.jpg | – |  | LRRA··········· | noTask | 386 |
+| w1-01-01.jpg | w1-01 | ·VV············ | ·VV············ |  | 216 |
 | w1-01-02.jpg | w1-01 | VLV············ | VLV············ |  | 201 |
-| w1-01-03.jpg | w1-01 | ·VR············ | ·VR············ |  | 210 |
-| w1-01-04.jpg | w1-01 | VA·VV··V······· | VA·VV··V······· |  | 206 |
-| w1-01-05.jpg | w1-01 | ·VVVV·VV······· | ·VVVV·VV······· |  | 200 |
-| w1-01-06.jpg | w1-01 | VVAVV·········· | VVAVV·········· |  | 194 |
-| w1-01-07.jpg | w1-01 | VVVVV·········· | VVVVV·········· |  | 188 |
-| w1-01-08.jpg | w1-01 | RVVVVV········· | RVVVVV········· |  | 225 |
-| w1-02-01.jpg | w1-02 | VVRLLRLRR······ | VVRLLRLRR······ |  | 139 |
-| w1-02-02.jpg | w1-02 | ··AV·RRLLLVL··· | ··AV·RRLLLVL··· | outsideSlot 1 | 197 |
-| w1-02-03.jpg | w1-02 | VARL··········· | VARL··········· | outsideSlot 1 | 211 |
-| w1-02-04.jpg | w1-02 | LLRVARV········ | LLRVARV········ |  | 146 |
-| w1-02-05.jpg | w1-02 | VVA·L·········· | VVA·L·········· |  | 183 |
-| w1-02-06.jpg | w1-02 | RVRLRVVV······· | R?RLRVVV······· |  | 213 |
-| w1-02-07.jpg | w1-02 | LLRVVRL·VV····· | LLR?VRL·VV····· |  | 146 |
-| w1-02-08.jpg | w1-02 | R·VRLLL········ | R·VRLLL········ |  | 178 |
-| w1-03-01.jpg | w1-03 | VRVVRVV········ | V?VVRVV········ |  | 161 |
-| w1-03-02.jpg | w1-03 | VRLR··········· | VRLR··········· |  | 219 |
-| w1-03-03.jpg | w1-03 | LRVRRALLRLL···· | LRVRRALLRLL···· |  | 166 |
-| w1-03-04.jpg | w1-03 | RVRLRVLR······· | RVRLRVLR······· |  | 128 |
-| w1-03-05.jpg | w1-03 | VRLLVLVLL······ | VRLLVLVLL······ |  | 147 |
-| w1-03-06.jpg | w1-03 | VRRRRV········· | VRRRRV········· |  | 191 |
-| w1-03-07.jpg | w1-03 | RVVVLVVVVL····· | RVVVLVVVVL····· |  | 149 |
-| w1-03-08.jpg | w1-03 | RRRLVRRV······· | RRRLVRRV······· | outsideSlot 1 | 142 |
-| w1-03-ecke.jpg | w1-03 | LVA·VV·L······· | LVA·VV·L······· | missingCorner 1 | 327 |
-| w1-04-01.jpg | w1-04 | AVL·VV·LLL····· | AVL·VV·LLL····· |  | 193 |
-| w1-04-02.jpg | w1-04 | LA·RRLV·V·V··R· | LA·RRLV·V·V··R· |  | 147 |
-| w1-04-03.jpg | w1-04 | RRLL·VA········ | RRLL·VA········ |  | 175 |
-| w1-04-04.jpg | w1-04 | LALLV·········· | LALLV·········· |  | 179 |
-| w1-04-05.jpg | w1-04 | VAARL·········· | VAARL·········· |  | 193 |
-| w1-04-06.jpg | w1-04 | ·LRLA·········· | ·LRLA·········· |  | 241 |
-| w1-04-07.jpg | w1-04 | VRVAAAA········ | VRVAAAA········ |  | 167 |
-| w1-04-08.jpg | w1-04 | ARRA··········· | ARRA··········· |  | 159 |
-| w1-04-ecke.jpg | w1-04 | VVA·RV·LL······ | VVA·RV·LL······ | missingCorner 0 | 257 |
-| w1-05-01.jpg | w1-05 | VAAAVVLAL······ | VAAAVVLAL······ |  | 126 |
-| w1-05-02.jpg | w1-05 | A·VVALRLVLL···· | A·VVALRLVLL···· |  | 115 |
+| w1-01-03.jpg | w1-01 | ·VR············ | ·VR············ |  | 199 |
+| w1-01-04.jpg | w1-01 | VA·VV··V······· | VA·VV··V······· |  | 202 |
+| w1-01-05.jpg | w1-01 | ·VVVV·VV······· | ·VVVV·VV······· |  | 158 |
+| w1-01-06.jpg | w1-01 | VVAVV·········· | VVAVV·········· |  | 200 |
+| w1-01-07.jpg | w1-01 | VVVVV·········· | VVVVV·········· |  | 190 |
+| w1-01-08.jpg | w1-01 | RVVVVV········· | RVVVVV········· |  | 212 |
+| w1-02-01.jpg | w1-02 | VVRLLRLRR······ | VVRLLRLRR······ |  | 149 |
+| w1-02-02.jpg | w1-02 | ··AV·RRLLLVL··· | ··AV·RRLLLVL··· | outsideSlot 1 | 183 |
+| w1-02-03.jpg | w1-02 | VARL··········· | VARL··········· | outsideSlot 1 | 228 |
+| w1-02-04.jpg | w1-02 | LLRVARV········ | LLRVARV········ |  | 145 |
+| w1-02-05.jpg | w1-02 | VVA·L·········· | VVA·L·········· |  | 175 |
+| w1-02-06.jpg | w1-02 | RVRLRVVV······· | R?RLRVVV······· |  | 207 |
+| w1-02-07.jpg | w1-02 | LLRVVRL·VV····· | LLR?VRL·VV····· |  | 150 |
+| w1-02-08.jpg | w1-02 | R·VRLLL········ | R·VRLLL········ |  | 177 |
+| w1-03-01.jpg | w1-03 | VRVVRVV········ | V?VVRVV········ |  | 166 |
+| w1-03-02.jpg | w1-03 | VRLR··········· | VRLR··········· |  | 242 |
+| w1-03-03.jpg | w1-03 | LRVRRALLRLL···· | LRVRRALLRLL···· |  | 140 |
+| w1-03-04.jpg | w1-03 | RVRLRVLR······· | RVRLRVLR······· |  | 135 |
+| w1-03-05.jpg | w1-03 | VRLLVLVLL······ | VRLLVLVLL······ |  | 153 |
+| w1-03-06.jpg | w1-03 | VRRRRV········· | VRRRRV········· |  | 209 |
+| w1-03-07.jpg | w1-03 | RVVVLVVVVL····· | RVVVLVVVVL····· |  | 158 |
+| w1-03-08.jpg | w1-03 | RRRLVRRV······· | RRRLVRRV······· | outsideSlot 1 | 135 |
+| w1-03-ecke.jpg | w1-03 | LVA·VV·L······· | LVA·VV·L······· | missingCorner 1 | 355 |
+| w1-04-01.jpg | w1-04 | AVL·VV·LLL····· | AVL·VV·LLL····· |  | 191 |
+| w1-04-02.jpg | w1-04 | LA·RRLV·V·V··R· | LA·RRLV·V·V··R· |  | 149 |
+| w1-04-03.jpg | w1-04 | RRLL·VA········ | RRLL·VA········ |  | 197 |
+| w1-04-04.jpg | w1-04 | LALLV·········· | LALLV·········· |  | 171 |
+| w1-04-05.jpg | w1-04 | VAARL·········· | VAARL·········· |  | 218 |
+| w1-04-06.jpg | w1-04 | ·LRLA·········· | ·LRLA·········· |  | 246 |
+| w1-04-07.jpg | w1-04 | VRVAAAA········ | VRVAAAA········ |  | 149 |
+| w1-04-08.jpg | w1-04 | ARRA··········· | ARRA··········· |  | 176 |
+| w1-04-ecke.jpg | w1-04 | VVA·RV·LL······ | VVA·RV·LL······ | missingCorner 0 | 270 |
+| w1-05-01.jpg | w1-05 | VAAAVVLAL······ | VAAAVVLAL······ |  | 125 |
+| w1-05-02.jpg | w1-05 | A·VVALRLVLL···· | A·VVALRLVLL···· |  | 134 |
 | w1-05-03.jpg | w1-05 | LAAARAAAARAV·L· | ?AAARAAAARAV·L· |  | 128 |
-| w1-05-04.jpg | w1-05 | ARVRV··RRA····· | ARVRV··RRA····· |  | 157 |
-| w1-05-05.jpg | w1-05 | LLRRV··LRR····· | LLRRV··LRR····· |  | 159 |
-| w1-05-06.jpg | w1-05 | ·R·V·LLAAV·L·V· | ·R·V·LLAAV·L·V· |  | 123 |
-| w1-05-07.jpg | w1-05 | VRALVRV········ | VRALVRV········ | outsideSlot 1 | 148 |
-| w1-05-08.jpg | w1-05 | LALALL········· | LALALL········· |  | 191 |
+| w1-05-04.jpg | w1-05 | ARVRV··RRA····· | ARVRV··RRA····· |  | 160 |
+| w1-05-05.jpg | w1-05 | LLRRV··LRR····· | LLRRV··LRR····· |  | 165 |
+| w1-05-06.jpg | w1-05 | ·R·V·LLAAV·L·V· | ·R·V·LLAAV·L·V· |  | 165 |
+| w1-05-07.jpg | w1-05 | VRALVRV········ | VRALVRV········ | outsideSlot 1 | 168 |
+| w1-05-08.jpg | w1-05 | LALALL········· | LALALL········· |  | 201 |
 
 ## Pro Bild: Legeblatt-Prüfsatz
 
 | Bild | Rätsel | erwartet | erkannt | Hinweise | ms |
 |---|---|---|---|---|---|
-| ohne-aufgabe-1.jpg | – |  |  | noTask | 238 |
-| ohne-aufgabe-2.jpg | – |  |  | noTask | 210 |
-| ohne-aufgabe-3.jpg | – |  |  | noTask | 196 |
-| w1-01-01.jpg | w1-01 | VLVVV·········· | VLVVV·········· | outsideSlot 1 | 159 |
-| w1-01-02.jpg | w1-01 | VVVV··········· | VVVV··········· |  | 232 |
-| w1-01-03.jpg | w1-01 | VV·VV·········· | VV·VV·········· |  | 188 |
-| w1-02-01.jpg | w1-02 | LLRV··········· | LLRV··········· |  | 219 |
-| w1-02-02.jpg | w1-02 | VR··LL··R·R···· | VR··LL··R·R···· |  | 192 |
-| w1-02-03.jpg | w1-02 | RVVR·V··R······ | RVVR·V··R······ | outsideSlot 1 | 201 |
-| w1-03-01.jpg | w1-03 | VR·RL·RRVRL···· | VR·RL·RRVRL···· | outsideSlot 1 | 141 |
-| w1-03-02.jpg | w1-03 | LLLL··········· | LLLL··········· |  | 194 |
-| w1-03-03.jpg | w1-03 | R·LVR·········· | R·LVR·········· |  | 206 |
-| w1-03-ecke.jpg | w1-03 | RLRL··LALV····· | RLRL··LALV····· | missingCorner 1 | 298 |
-| w1-04-01.jpg | w1-04 | VARAAR········· | VARAAR········· | outsideSlot 1 | 191 |
-| w1-04-02.jpg | w1-04 | ALRA··········· | ALRA··········· | outsideSlot 1 | 168 |
-| w1-04-03.jpg | w1-04 | RVALVAL········ | RVALVAL········ |  | 167 |
-| w1-04-ecke.jpg | w1-04 | VVARALAA······· | VVARALAA······· | missingCorner 0; outsideSlot 1 | 332 |
-| w1-05-01.jpg | w1-05 | LV·RA·LLR·AALA· | LV·RA·LLR·AALA· |  | 163 |
-| w1-05-02.jpg | w1-05 | RR·VVLR········ | RR·VVLR········ |  | 164 |
-| w1-05-03.jpg | w1-05 | LVVLLVRA······· | LVVLLVRA······· |  | 140 |
+| ohne-aufgabe-1.jpg | – |  | LRVRV·········· | noTask | 347 |
+| ohne-aufgabe-2.jpg | – |  | LLRVR·········· | noTask | 323 |
+| ohne-aufgabe-3.jpg | – |  | ··L·LAR··RRRLR· | noTask | 257 |
+| w1-01-01.jpg | w1-01 | VLVVV·········· | VLVVV·········· | outsideSlot 1 | 161 |
+| w1-01-02.jpg | w1-01 | VVVV··········· | VVVV··········· |  | 233 |
+| w1-01-03.jpg | w1-01 | VV·VV·········· | VV·VV·········· |  | 191 |
+| w1-02-01.jpg | w1-02 | LLRV··········· | LLRV··········· |  | 226 |
+| w1-02-02.jpg | w1-02 | VR··LL··R·R···· | VR··LL··R·R···· |  | 209 |
+| w1-02-03.jpg | w1-02 | RVVR·V··R······ | RVVR·V··R······ | outsideSlot 1 | 230 |
+| w1-03-01.jpg | w1-03 | VR·RL·RRVRL···· | VR·RL·RRVRL···· | outsideSlot 1 | 155 |
+| w1-03-02.jpg | w1-03 | LLLL··········· | LLLL··········· |  | 205 |
+| w1-03-03.jpg | w1-03 | R·LVR·········· | R·LVR·········· |  | 243 |
+| w1-03-ecke.jpg | w1-03 | RLRL··LALV····· | RLRL··LALV····· | missingCorner 1 | 278 |
+| w1-04-01.jpg | w1-04 | VARAAR········· | VARAAR········· | outsideSlot 1 | 240 |
+| w1-04-02.jpg | w1-04 | ALRA··········· | ALRA··········· | outsideSlot 1 | 179 |
+| w1-04-03.jpg | w1-04 | RVALVAL········ | RVALVAL········ |  | 157 |
+| w1-04-ecke.jpg | w1-04 | VVARALAA······· | VVARALAA······· | missingCorner 0; outsideSlot 1 | 362 |
+| w1-05-01.jpg | w1-05 | LV·RA·LLR·AALA· | LV·RA·LLR·AALA· |  | 147 |
+| w1-05-02.jpg | w1-05 | RR·VVLR········ | RR·VVLR········ |  | 187 |
+| w1-05-03.jpg | w1-05 | LVVLLVRA······· | LVVLLVRA······· |  | 142 |

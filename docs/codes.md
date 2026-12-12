@@ -102,7 +102,9 @@ Code: `src/scan/` – `scan.ts` (Foto → `ScanResult`), `aruco.ts` (Markersuche
   mit 10 mm Toleranz, und deren Grösse 16 mm × 0.8–1.25 ist (Aufgabenkarte und Legeblatt können mit verschiedenem
   Massstab gedruckt sein). Rätselmarker ausserhalb (Aufgabenkarten neben dem Blatt) werden ignoriert. Zwei
   verschieden gelesene Marker an derselben Stelle (unter 5 mm) gelten als einer (der mit kleinerem Hamming-Abstand).
-  Keiner → `noTask`, kein Rätsel, keine Felder. Zwei verschiedene → `noLevel`. Unbekannt → `unknownLevel`.
+  Keiner → `noTask`, zwei verschiedene → `noLevel`, unbekannt → `unknownLevel`; in allen drei Fällen `levelId` null.
+  Die Felder hängen beim Legeblatt nicht vom Rätsel ab und werden trotzdem gelesen (15); die App kann sie dem
+  gerade offenen Rätsel zuordnen (`#foto/w1-04`).
 - **Felder:** immer die 15 Felder aus `layBoardLayout().slots`, gelesen wie beim Rätselblatt (Schritte 5–7).
   `slots` hat Länge 15; Karten jenseits von `maxCards` werden normal gemeldet, die App entscheidet.
 

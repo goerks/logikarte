@@ -21,14 +21,14 @@ Das alte Rätselblatt (Ecken 0–3) entfällt im Druck, bleibt aber für den Sca
 - Korpus und Prüfsatz für das Legeblatt (neue Bilder), alter Korpus bleibt.
 
 ## Akzeptanzkriterien
-- [ ] K1: Aufgabenbogen mit 1–6 Aufgabenkarten, jede mit Code, Spielfeld, erlaubten Karten und eindeutigem Rätselmarker; Schneidlinien; Masse ±0.5 mm.
-- [ ] K2: Legeblatt mit Ecken 4–7, Aufgabenfeld und 15 Feldern in Kartengrösse.
-- [ ] K3: Druck-Bildschirm: Aufgaben auswählbar, jeder Bereich einzeln druckbar, eine A4-Seite pro Blatt.
-- [ ] K4: Foto vom Legeblatt mit Aufgabenkarte im Feld und Karten in der Leiste öffnet das richtige Rätsel mit den Karten; Lösung wird mit Pip geprüft.
-- [ ] K5: Liegen weitere Aufgabenkarten neben dem Blatt, zählt nur die im Feld. Fehlt sie, kindgerechter Hinweis.
-- [ ] K6: Korpus Legeblatt (≥ 40 Bilder, alle Rätsel, Drehung, Neigung, Licht, Massstab 90–100 %, Aufgabenkarte leicht verschoben/gedreht im Feld) und unabhängiger Prüfsatz: 0 falsche Karten, ≤ 2 % unerkannt. Alter Korpus weiter grün.
-- [ ] K7: Kamera-Erkennung im Safari (Webseite) und in der installierten App gleich; `npm run check` grün quer und hoch.
-- [ ] K8: Testspielerin druckt (Vorschau), «legt» per Korpusbild und löst ein Rätsel über das Legeblatt.
+- [x] K1: Aufgabenbogen mit 1–6 Aufgabenkarten, jede mit Code, Spielfeld, erlaubten Karten und eindeutigem Rätselmarker; Schneidlinien; Masse ±0.5 mm.
+- [x] K2: Legeblatt mit Ecken 4–7, Aufgabenfeld und 15 Feldern in Kartengrösse.
+- [x] K3: Druck-Bildschirm: Aufgaben auswählbar, jeder Bereich einzeln druckbar, eine A4-Seite pro Blatt.
+- [x] K4: Foto vom Legeblatt mit Aufgabenkarte im Feld und Karten in der Leiste öffnet das richtige Rätsel mit den Karten; Lösung wird mit Pip geprüft.
+- [x] K5: Liegen weitere Aufgabenkarten neben dem Blatt, zählt nur die im Feld. Fehlt sie, kindgerechter Hinweis.
+- [x] K6: Korpus Legeblatt (≥ 40 Bilder, alle Rätsel, Drehung, Neigung, Licht, Massstab 90–100 %, Aufgabenkarte leicht verschoben/gedreht im Feld) und unabhängiger Prüfsatz: 0 falsche Karten, ≤ 2 % unerkannt. Alter Korpus weiter grün.
+- [x] K7: Kamera-Erkennung im Safari (Webseite) und in der installierten App gleich; `npm run check` grün quer und hoch.
+- [x] K8: Testspielerin druckt (Vorschau), «legt» per Korpusbild und löst ein Rätsel über das Legeblatt.
 
 ## Annahmen
 - 6 Aufgaben pro Blatt (99 × 105 mm) ist gross genug für Spielfelder bis 6 × 4; Zellgrösse wird auf der Karte berechnet.

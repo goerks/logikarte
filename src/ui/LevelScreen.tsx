@@ -178,6 +178,8 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
       <div class="stage">
         <div class={`boardwrap${turnHint}`}>
           <Board level={level} pip={pip} items={items} mood={mood} />
+          {/* Am Tisch ohne gedruckte Aufgabenkarte: Aufgabe hier ansehen, Karten aufs Legeblatt, «Foto» prüft */}
+          {onPhoto && !guide && <p class="tablehint"><IconCamera /> Am Tisch: Karten aufs Legeblatt legen, dann «Foto». Die Aufgabe siehst du hier.</p>}
         </div>
 
         <div class="panel">
@@ -232,6 +234,7 @@ export function LevelScreen({ level, index, total, best, initialCards, autoRun, 
               ? <button class={`go${mark(target?.t === 'go')}`} onClick={() => play()} disabled={running || !cards.length}><IconPlay /> Los{target?.t === 'go' && <Finger />}</button>
               : <button class={`go${mark(false)}`} onClick={phase === 'win' ? () => play() : reset}><IconRetry /> {phase === 'win' ? 'Nochmal' : 'Pip zurück'}</button>}
           </div>
+
         </div>
       </div>
 

@@ -62,14 +62,35 @@ describe('Legeblatt', () => {
     expect(r.warnings.filter((w) => w.kind !== 'outsideSlot')).toEqual([]);
   });
 
-  it('keine Aufgabenkarte im Feld (nur eine daneben): noTask, kein Rätsel, keine Felder', () => {
+  it('keine Aufgabenkarte im Feld (nur eine daneben): noTask, kein Rätsel, aber 15 Felder gelesen', () => {
     const name = 'legeblatt/ohne-aufgabe-2.jpg';
     expect(truth(name).szene.aufgabenDaneben).toBe(1);
     const r = scanImage(load(name), WORLD1);
-    expect(r).toMatchObject({ levelId: null, slots: [], sheet: 'lay', warnings: [{ kind: 'noTask' }] });
+    expect(r).toMatchObject({ levelId: null, sheet: 'lay', warnings: [{ kind: 'noTask' }] });
+    expect(r.slots).toHaveLength(15);
+    expect(r.slots.filter(Boolean).length).toBeGreaterThan(0);
   });
 
-  it('zweiter, anderer Rätselmarker: im Aufgabenfeld → noLevel, sonst auf dem Blatt ignoriert', () => {
+  it('Rätselmarker im Feld unkenntlich: noTask, die Felder sind dieselben wie mit Aufgabe', () => {
+    const name = 'legeblatt/w1-05-02.jpg', t = truth(name);
+    const img = load(name);
+    const [x, y, w, h] = markerBox(img, levelMarker('w1-05'));
+    for (let v = y; v < y + h; v++) for (let u = x; u < x + w; u++) for (let k = 0; k < 3; k++) img.data[(v * img.width + u) * 4 + k] = 235;
+    const r = scanImage(img, WORLD1);
+    expect(r).toMatchObject({ levelId: null, sheet: 'lay' });
+    expect(r.warnings).toContainEqual({ kind: 'noTask' });
+    expect(cards(r)).toEqual(t.slots);
+  });
+
+  it('unbekannte Aufgabenkarte: unknownLevel, kein Rätsel, Felder trotzdem gelesen', () => {
+    const name = 'legeblatt/w1-05-02.jpg', t = truth(name);
+    const r = scanImage(load(name), WORLD1.filter((l) => l.id !== 'w1-05'));
+    expect(r.levelId).toBeNull();
+    expect(r.warnings).toContainEqual({ kind: 'unknownLevel', id: 'w1-05' });
+    expect(cards(r)).toEqual(t.slots);
+  });
+
+  it('zweiter, anderer Rätselmarker: im Aufgabenfeld → noLevel (Felder trotzdem), sonst auf dem Blatt ignoriert', () => {
     const name = 'legeblatt/w1-05-02.jpg', t = truth(name);
     const base = load(name);
     const box = markerBox(base, levelMarker('w1-04')); // Aufgabenkarte 1-4 liegt neben dem Blatt
@@ -81,8 +102,8 @@ describe('Legeblatt', () => {
     paste(inField, base, box, at([55, 85])); // auf der Aufgabenkarte, mitten im Aufgabenfeld
     const a = scanImage(inField, WORLD1);
     expect(a.levelId).toBeNull();
-    expect(a.slots).toEqual([]);
     expect(a.warnings).toContainEqual({ kind: 'noLevel' });
+    expect(cards(a)).toEqual(t.slots);
 
     const onGuide = load(name);
     paste(onGuide, base, box, at([200, 178])); // auf der Bildanleitung, ausserhalb des Feldes

@@ -3,10 +3,12 @@
  * Spielwerkzeug für die KI-Testspielerin: bedient die App wie ein Kind, nur über das, was sichtbar ist.
  *
  *   node e2e/spieler/spiele.mjs --sitzung <ordner> [--neu] [--hoch] aktion …
+ *   node e2e/spieler/spiele.mjs --hilfe      (nur diese Hilfe, schreibt nichts)
  *
  * Aktionen:
  *   öffne              App neu öffnen (Startbildschirm)
- *   tippe:<Text>       Knopf antippen, dessen Name den Text enthält (z.B. "tippe:Karte vor legen", "tippe:Los")
+ *   tippe:<Text>       Knopf antippen: zuerst der mit genau diesem Namen (z.B. "tippe:vor" in der Auswahl),
+ *                      sonst der erste, dessen Name den Text enthält (z.B. "tippe:Karte vor legen", "tippe:Los")
  *   foto:<pfad>        Foto über «Foto auswählen» wählen (im Sucher, z.B. "foto:test-fotos/w1-03-01.jpg")
  *   warte:<ms>         warten (z.B. bis Pip fertig gelaufen ist)
  *   schaue             Bildschirmfoto speichern und beschreiben
@@ -21,7 +23,16 @@ import { chromium, devices } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { fileURLToPath } from 'node:url';
+
 const args = process.argv.slice(2);
+// Hilfe: nur den Kopfkommentar zeigen, ohne Browser, Sitzungsordner oder Bildschirmfoto
+if (args.includes('--hilfe') || args.includes('-h') || args.includes('--help')) {
+  const src = readFileSync(fileURLToPath(import.meta.url), 'utf8');
+  const head = src.slice(src.indexOf('/**') + 3, src.indexOf('*/'));
+  process.stdout.write(head.split('\n').map((l) => l.replace(/^ \* ?/, '')).join('\n').trim() + '\n');
+  process.exit(0);
+}
 const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args.splice(i, 2)[1] : undefined; };
 const flag = (n) => { const i = args.indexOf(n); if (i >= 0) { args.splice(i, 1); return true; } return false; };
 const dir = opt('--sitzung') ?? '.spielerin';
@@ -76,7 +87,9 @@ try {
     const arg = rest.join(':');
     if (cmd === 'öffne') await page.goto(url);
     else if (cmd === 'tippe') {
-      const b = page.getByRole('button', { name: arg }).first();
+      // Genauer Name zuerst: «vor» in der Auswahl statt «Feld 1: vor. Antippen zum Ändern»
+      const exact = page.getByRole('button', { name: arg, exact: true });
+      const b = (await exact.count()) ? exact.first() : page.getByRole('button', { name: arg }).first();
       if (!(await b.count())) { log(`! Keinen Knopf «${arg}» gefunden.`); await beschreibe(); break; }
       if (await b.isDisabled()) log(`! Knopf «${arg}» lässt sich gerade nicht drücken.`);
       else { await b.click(); log(`> getippt: ${arg}`); }

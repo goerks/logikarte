@@ -69,7 +69,9 @@ function run(set: string, dir: string): Summary {
   const median = ms[ms.length >> 1];
   // Ohne Rätsel: kein Blatt (noSheet) bzw. Legeblatt ohne Aufgabenkarte (noTask)
   const negOk = rows.filter((r) => !r.truth.levelId)
-    .every((r) => r.res.levelId === null && r.res.slots.length === 0 && r.res.warnings.some((w) => w.kind === (r.truth.warning ?? 'noSheet')));
+    .every((r) => r.res.levelId === null && r.res.warnings.some((w) => w.kind === (r.truth.warning ?? 'noSheet'))
+      // Legeblatt ohne Aufgabenkarte: Felder trotzdem gelesen (15); ohne Blatt: keine
+      && r.res.slots.length === (r.truth.warning === 'noTask' ? LAY_SLOTS : 0));
   const lay = rows.some((r) => r.truth.blatt === 'legeblatt');
   const lines = [
     lay
@@ -81,7 +83,7 @@ function run(set: string, dir: string): Summary {
     `Trefferquote Felder: ${((100 * (fields - missed)) / Math.max(1, fields)).toFixed(2)} %`,
     // Beim Legeblatt sind viele der 15 Felder leer; strenger ist der Anteil an den gelegten Karten
     ...(lay ? [`Unerkannt bezogen auf gelegte Karten: ${missed} von ${cards} = ${((100 * missed) / Math.max(1, cards)).toFixed(2)} %`] : []),
-    lay ? `Ohne Aufgabenkarte im Feld richtig «noTask»: ${negOk ? 'ja' : 'NEIN'}` : `Bilder ohne Blatt richtig abgewiesen: ${negOk ? 'ja' : 'NEIN'}`,
+    lay ? `Ohne Aufgabenkarte im Feld richtig «noTask» (kein Rätsel, 15 Felder gelesen): ${negOk ? 'ja' : 'NEIN'}` : `Bilder ohne Blatt richtig abgewiesen: ${negOk ? 'ja' : 'NEIN'}`,
     `Laufzeit pro Bild (Node, 1600×1200): Median ${median} ms, Mittel ${Math.round(ms.reduce((a, b) => a + b, 0) / ms.length)} ms, Maximum ${ms[ms.length - 1]} ms`
   ];
   const details = rows.filter((r) => r.wrong.length || r.missed).map((r) => `  ${r.name}: ${[...r.wrong, r.missed ? `${r.missed} unerkannt` : ''].filter(Boolean).join(', ')}`);
@@ -191,7 +193,7 @@ function writeLayReport(sets: Summary[]) {
     '  Der Scanner wurde zwischen den Auswertungen nicht verändert; beide Stände: 0 falsche Karten oder Rätsel.',
     '- Szenen: Aufgabenkarte im Aufgabenfeld um ±5 mm verschoben und ±8° gedreht, mit eigenem Druckmassstab;',
     '  manchmal 1–2 weitere Aufgabenkarten neben dem Blatt (müssen ignoriert werden); einige Bilder ohne Aufgabenkarte',
-    '  im Feld (Erwartung `noTask`, keine Felder); Karten schief, mit Lücken, verkehrt, selten eine Karte mehr als',
+    '  im Feld (Erwartung `noTask`, kein Rätsel, 15 Felder gelesen); Karten schief, mit Lücken, verkehrt, selten eine Karte mehr als',
     '  `maxCards` (wird normal gemeldet); verdeckte Ecke (Rückfall über drei Eckmarker).',
     '- Grenzen wie M3: 0 falsche Karten oder Rätsel, höchstens 2 % unerkannte Felder (alle 15 Felder gezählt),',
     '  Bilder ohne Aufgabenkarte geben `noTask`, Median der Laufzeit unter 600 ms (Maximum nur berichtet).',

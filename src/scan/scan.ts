@@ -27,11 +27,11 @@ const SOFT_IDS = Object.values(CARD_MARKER);
 // Weiches Lesen: Mindest-Bestimmtheitsmass und Vorsprung vor dem zweitbesten Kartenmarker. Gemessen an
 // Entwicklungsbildern (nicht am Prüfsatz): richtige Lesungen R² 0.82–0.96 mit Vorsprung ≥ 0.21.
 const SOFT_OPTS = { minR2: 0.75, margin: 0.15, step: 0.75 };
-const CARD_SHEET_MIN = 8;
+const CARD_SHEET_MIN = 8;     // so viele Kartenmarker ohne Blatt: wohl der Kartenbogen
 const TASK_FIELD_TOLERANCE = 10; // mm, so weit darf die Mitte des Rätselmarkers ausserhalb des Aufgabenfelds liegen
 const SAME_TASK = 5;          // mm, zwei verschieden gelesene Rätselmarker so nah beieinander = derselbe Marker
 // Probe Legeblatt: so weit (mm) darf jede der 16 Markerecken der Eckmarker von ihrer Sollage abweichen
-const LAY_PROBE = 2.5;     // so viele Kartenmarker ohne Blatt: wohl der Kartenbogen
+const LAY_PROBE = 2.5;
 // Adaptive Schwelle (Fensterradius in Pixeln, Mindestabstand zum Mittel), der Reihe nach bis etwas gefunden ist
 const PASS1_KERNELS = [4, 2, 7];
 const PASS2_TRIES = [{ kernel: 4, threshold: 7 }, { kernel: 2, threshold: 7 }, { kernel: 7, threshold: 7 }, { kernel: 3, threshold: 4 }, { kernel: 5, threshold: 4 }];
@@ -184,15 +184,17 @@ function scanLayBoard(img: ScanImage, gray: Gray, found: Found[], cornerFound: (
   // Derselbe Marker an derselben Stelle verschieden gelesen: der sicherere zählt
   const distinct: typeof tasks = [];
   for (const t of tasks) if (!distinct.some((o) => o.id === t.id || dist(quadCenter(o.mm), quadCenter(t.mm)) < SAME_TASK)) distinct.push(t);
-  if (distinct.length === 0) { warnings.push({ kind: 'noTask' }); return fail(); }
-  if (distinct.length > 1) { warnings.push({ kind: 'noLevel' }); return fail(); }
-  const lid = distinct[0].id;
-  const def = levels.find((l) => l.id === lid);
-  if (!def) { warnings.push({ kind: 'unknownLevel', id: lid }); return fail(); }
+  const lid = distinct.length === 1 ? distinct[0].id : null;
+  const def = lid ? levels.find((l) => l.id === lid) ?? null : null;
+  if (distinct.length === 0) warnings.push({ kind: 'noTask' });
+  else if (distinct.length > 1) warnings.push({ kind: 'noLevel' });
+  else if (!def) warnings.push({ kind: 'unknownLevel', id: lid! });
 
+  // Felder hängen beim Legeblatt nicht vom Rätsel ab: auch ohne (erkanntes) Rätsel lesen, levelId bleibt dann null.
+  // Die App kann sie dem gerade offenen Rätsel zuordnen (#foto/w1-04).
   const { reads, outside } = readSlots(img, gray, found, H, Hinv, layBoardLayout().slots);
   if (outside) warnings.push({ kind: 'outsideSlot', count: outside });
-  return { levelId: def.id, slots: reads, warnings, corners, sheet: 'lay' };
+  return { levelId: def?.id ?? null, slots: reads, warnings, corners, sheet: 'lay' };
 }
 
 /** Karten den Feldern zuordnen (Durchgang 1 plus Durchgang 2 in leeren Feldern). */

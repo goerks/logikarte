@@ -16,7 +16,7 @@ export type ScanWarning =
   | { kind: 'noSheet' }                          // kein Eckmarker und kein Rätselmarker
   | { kind: 'cardSheet' }                        // zusätzlich zu noSheet: viele Kartenmarker, also wohl der Kartenbogen
   | { kind: 'noLevel' }                          // Ecken ja, Rätselmarker nicht lesbar (Legeblatt: zwei verschiedene Aufgabenkarten im Feld)
-  | { kind: 'noTask' }                           // Legeblatt erkannt, aber keine Aufgabenkarte im Aufgabenfeld
+  | { kind: 'noTask' }                           // Legeblatt erkannt, aber keine Aufgabenkarte im Aufgabenfeld (Felder trotzdem gelesen)
   | { kind: 'unknownLevel'; id: string }          // Rätselmarker gelesen, Rätsel gibt es nicht
   | { kind: 'outsideSlot'; count: number };       // Karten ausserhalb der Felder
 
@@ -26,8 +26,10 @@ export interface ScanResult {
    * Altes Rätselblatt (Ecken 0–3): Länge = maxCards des Rätsels.
    * Legeblatt (Ecken 4–7): immer Länge 15 (`layBoardLayout().slots`); Karten jenseits von maxCards werden
    * normal gemeldet, die App entscheidet.
-   * Leer, wenn kein Rätsel erkannt wurde (auch `noTask`) oder das Blatt nicht entzerrt werden konnte
-   * (mehr als eine Ecke fehlt). Fehlt genau eine Ecke, liest der Scanner die Felder trotzdem (Rückfall)
+   * Beim Legeblatt hängen die Felder nicht vom Rätsel ab: Sie werden auch bei `noTask`, `noLevel` und
+   * `unknownLevel` geliefert (Länge 15, `levelId` null); die App kann das gerade offene Rätsel verwenden.
+   * Leer, wenn beim alten Rätselblatt kein Rätsel erkannt wurde oder das Blatt nicht entzerrt werden konnte
+   * (mehr als eine Ecke fehlt, Probe durchgefallen). Fehlt genau eine Ecke, liest der Scanner die Felder trotzdem (Rückfall)
    * und meldet zusätzlich `missingCorner`.
    */
   slots: SlotRead[];
