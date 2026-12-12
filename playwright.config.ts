@@ -14,6 +14,8 @@ export default defineConfig({
   projects: [
     { name: 'ipad-quer-chromium', use: { ...ipad, browserName: 'chromium' } },
     { name: 'ipad-hoch-chromium', use: { ...ipadPortrait, browserName: 'chromium' } },
-    ...(process.env.CI ? [{ name: 'ipad-quer-webkit', use: { ...ipad } }] : [])
+    // Playwright-WebKit unterstützt keine Service Worker; ohne Sperre meldet es zufällig Ladefehler von sw.js.
+    // Offline-Tests laufen deshalb nur in Chromium.
+    ...(process.env.CI ? [{ name: 'ipad-quer-webkit', use: { ...ipad, serviceWorkers: 'block' as const } }] : [])
   ]
 });
