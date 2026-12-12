@@ -39,7 +39,9 @@ describe('Marker-Codes', () => {
 
   it('Kartenmarker bedeuten die richtige Karte', () => {
     for (const [card, m] of Object.entries(CARD_MARKER)) expect(markerMeaning(m)).toEqual({ kind: 'card', card });
-    expect(markerMeaning(5)).toEqual({ kind: 'unknown' });
+    expect(markerMeaning(5)).toEqual({ kind: 'layCorner', index: 1 });
+    for (let m = 4; m <= 7; m++) expect(markerMeaning(m)).toEqual({ kind: 'layCorner', index: m - 4 });
+    expect(markerMeaning(12)).toEqual({ kind: 'unknown' });
   });
 
   it('lehnt ungültige Rätsel-IDs ab', () => {

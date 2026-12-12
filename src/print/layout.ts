@@ -53,3 +53,40 @@ export const CARD_SHEET: { kind: CardKind; count: number }[] = [
   { kind: 'move', count: 16 }, { kind: 'turnL', count: 8 }, { kind: 'turnR', count: 8 }, { kind: 'pick', count: 4 }
 ];
 export const CARD_GRID = { cols: 9, rows: 4 } as const;
+
+/*
+ * Ab M3c: Aufgabe und Programm getrennt.
+ *  - Aufgabenkarte: klein, mehrere pro A4-Blatt, mit Code und Rätselmarker.
+ *  - Legeblatt: immer gleich, Eckmarker 4–7, Feld für die Aufgabenkarte, Programmleiste mit 15 Feldern.
+ * Das alte Rätselblatt (Ecken 0–3, puzzleLayout) bleibt für den Scanner lesbar.
+ */
+
+/** Aufgabenkarte: 6 pro A4 quer (3 × 2), Aussenmass inklusive Schneidrand. */
+export const TASK_CARD = { w: 99, h: 105, cols: 3, rows: 2 } as const;
+/** Rätselmarker auf der Aufgabenkarte, relativ zur Karte (unten rechts, mit Ruherand innerhalb der Karte). */
+export const TASK_MARKER: Rect = { x: TASK_CARD.w - 6 - LEVEL_MARKER, y: TASK_CARD.h - 6 - LEVEL_MARKER, w: LEVEL_MARKER, h: LEVEL_MARKER };
+
+/** Lage der Aufgabenkarten auf einem Aufgabenbogen (A4 quer), Index 0–5 zeilenweise. */
+export function taskCardSlots(): Rect[] {
+  return Array.from({ length: TASK_CARD.cols * TASK_CARD.rows }, (_, i) => ({
+    x: (i % TASK_CARD.cols) * TASK_CARD.w, y: Math.floor(i / TASK_CARD.cols) * TASK_CARD.h, w: TASK_CARD.w, h: TASK_CARD.h
+  }));
+}
+
+export interface LayBoardLayout {
+  /** Feld, auf das die Aufgabenkarte gelegt wird (etwas grösser als die Karte). */
+  taskField: Rect;
+  /** 15 Felder der Programmleiste, zeilenweise. */
+  slots: Rect[];
+}
+
+/** Legeblatt (A4 quer): Eckmarker 4–7 an denselben Stellen wie cornerCenters(). */
+export function layBoardLayout(): LayBoardLayout {
+  const sx = PAGE.w - 12 - SLOT.cols * SLOT.w, sy = 46;
+  return {
+    taskField: { x: 24, y: 44, w: TASK_CARD.w + 4, h: TASK_CARD.h + 4 },
+    slots: Array.from({ length: MAX_SLOTS }, (_, i) => ({
+      x: sx + (i % SLOT.cols) * SLOT.w, y: sy + Math.floor(i / SLOT.cols) * SLOT.h, w: SLOT.w, h: SLOT.h
+    }))
+  };
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WORLD1 } from '../content/world1';
-import { CARD, CARD_GRID, CARD_INSET, CARD_SHEET, CORNER, LEVEL_MARKER, MAX_SLOTS, PAGE, SLOT, cornerCenters, puzzleLayout, type Rect } from './layout';
+import { CARD, CARD_GRID, CARD_INSET, CARD_SHEET, CORNER, LEVEL_MARKER, MAX_SLOTS, PAGE, SLOT, TASK_CARD, TASK_MARKER, cornerCenters, layBoardLayout, puzzleLayout, taskCardSlots, type Rect } from './layout';
 
 const overlap = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const inPage = (r: Rect, m = 8) => r.x >= m && r.y >= m && r.x + r.w <= PAGE.w - m && r.y + r.h <= PAGE.h - m;
@@ -41,4 +41,27 @@ describe('Druck-Layout', () => {
       expect(L.levelMarker.w).toBe(LEVEL_MARKER);
     });
   }
+});
+
+describe('Legeblatt und Aufgabenkarten (M3c)', () => {
+  it('Aufgabenkarten füllen A4 quer genau', () => {
+    const s = taskCardSlots();
+    expect(s).toHaveLength(6);
+    expect(Math.max(...s.map((r) => r.x + r.w))).toBeLessThanOrEqual(PAGE.w);
+    expect(Math.max(...s.map((r) => r.y + r.h))).toBeLessThanOrEqual(PAGE.h);
+  });
+  it('Legeblatt: Aufgabenfeld, Felder und Eckmarker überlappen nicht', () => {
+    const L = layBoardLayout();
+    const corners = cornerCenters().map(([x, y]) => ({ x: x - CORNER.size / 2 - 2, y: y - CORNER.size / 2 - 2, w: CORNER.size + 4, h: CORNER.size + 4 }));
+    const all = [L.taskField, ...L.slots, ...corners];
+    const hit = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++)
+      if (!(i >= 1 && j >= 1 && i <= 15 && j <= 15)) expect(hit(all[i], all[j]), `${i}/${j}`).toBe(false);
+    expect(L.slots).toHaveLength(MAX_SLOTS);
+    expect(L.taskField.w).toBeGreaterThan(TASK_CARD.w);
+  });
+  it('Rätselmarker liegt mit Ruherand auf der Aufgabenkarte', () => {
+    expect(TASK_MARKER.x + TASK_MARKER.w + 2).toBeLessThanOrEqual(TASK_CARD.w);
+    expect(TASK_MARKER.y + TASK_MARKER.h + 2).toBeLessThanOrEqual(TASK_CARD.h);
+  });
 });

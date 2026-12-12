@@ -6,11 +6,13 @@ import type { CardKind } from './types';
  * ihre Marker ausschliesslich hier ab.
  *
  * Marker-Nummern (AprilTag 36h11):
- *   0–3    Eckmarker eines Blattes: oben links, oben rechts, unten rechts, unten links
+ *   0–3    Eckmarker des Rätselblatts (bis M3): oben links, oben rechts, unten rechts, unten links
+ *   4–7    Eckmarker des Legeblatts (ab M3c), gleiche Reihenfolge
  *   8–31   Karten und später Puzzleteile (8 vor, 9 links, 10 rechts, 11 Apfel, Rest reserviert)
  *   32+    Rätsel: 32 + (Welt − 1) · 20 + (Rätsel − 1), also höchstens 20 Rätsel pro Welt
  */
 export const CORNER_MARKERS = [0, 1, 2, 3] as const;
+export const LAY_CORNER_MARKERS = [4, 5, 6, 7] as const;
 
 export const CARD_MARKER: Record<CardKind, number> = { move: 8, turnL: 9, turnR: 10, pick: 11 };
 
@@ -42,6 +44,7 @@ export function levelMarker(id: string): number {
 
 export type MarkerMeaning =
   | { kind: 'corner'; index: number }
+  | { kind: 'layCorner'; index: number }
   | { kind: 'card'; card: CardKind }
   | { kind: 'level'; id: string }
   | { kind: 'unknown' };
@@ -49,6 +52,7 @@ export type MarkerMeaning =
 /** Was bedeutet eine erkannte Marker-Nummer? (für den Scanner) */
 export function markerMeaning(marker: number): MarkerMeaning {
   if (marker >= 0 && marker <= 3) return { kind: 'corner', index: marker };
+  if (marker >= 4 && marker <= 7) return { kind: 'layCorner', index: marker - 4 };
   const card = (Object.keys(CARD_MARKER) as CardKind[]).find((k) => CARD_MARKER[k] === marker);
   if (card) return { kind: 'card', card };
   if (marker >= LEVEL_BASE && marker < APRILTAG_36H11.length) {

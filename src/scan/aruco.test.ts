@@ -27,8 +27,8 @@ describe('Markersuche', () => {
     }
   });
 
-  it('ignoriert Marker ohne Bedeutung (z.B. 5) und leere Bilder', () => {
-    expect(detectMarkers(image(markerGrid(5)))).toEqual([]);
+  it('ignoriert Marker ohne Bedeutung (z.B. 12) und leere Bilder', () => {
+    expect(detectMarkers(image(markerGrid(12)))).toEqual([]);
     expect(detectMarkers({ width: 50, height: 50, data: new Uint8ClampedArray(2500).fill(200) })).toEqual([]);
   });
 
