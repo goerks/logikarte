@@ -30,8 +30,8 @@ export const HOLD_HINT = 'Halte das iPad ruhig über das ganze Blatt.';
  */
 export function scanMessage(r: ScanResult, known: (id: string) => boolean, live = true): string {
   const w = r.warnings;
-  if (w.some((x) => x.kind === 'cardSheet')) return 'Das ist der Kartenbogen. Fotografiere das Rätselblatt mit deinen Karten.';
-  if (w.some((x) => x.kind === 'noSheet')) return 'Ich finde kein Rätselblatt. Ist das ganze Blatt im Bild?';
+  if (w.some((x) => x.kind === 'cardSheet')) return 'Das ist der Kartenbogen. Fotografiere das Legeblatt mit deinen Karten.';
+  if (w.some((x) => x.kind === 'noSheet')) return 'Ich finde kein Legeblatt. Ist das ganze Blatt im Bild?';
   const miss = w.find((x) => x.kind === 'missingCorner');
   if (miss && miss.kind === 'missingCorner') {
     // leere Liste: Ecken gefunden, passen aber nicht zusammen (zu schräg, unscharf)
@@ -41,8 +41,13 @@ export function scanMessage(r: ScanResult, known: (id: string) => boolean, live 
       ? `Ich sehe die Ecke ${names[0]} nicht.`
       : `Ich sehe die Ecken ${names.slice(0, -1).join(', ')} und ${names[names.length - 1]} nicht.`;
   }
-  if (w.some((x) => x.kind === 'noLevel') || !r.levelId) return 'Ich sehe nicht, welches Rätsel das ist. Ist das Quadrat unten in der Mitte frei?';
-  if (w.some((x) => x.kind === 'unknownLevel') || !known(r.levelId)) return 'Dieses Rätselblatt kenne ich nicht. Ist es aus dieser App gedruckt?';
+  if (w.some((x) => x.kind === 'noTask')) return 'Lege die Aufgabenkarte in das Feld oben links.';
+  if (w.some((x) => x.kind === 'noLevel') || !r.levelId) {
+    // altes Rätselblatt (schon gedruckt): Rätselmarker unten in der Mitte
+    if (r.sheet === 'puzzle') return 'Ich sehe nicht, welches Rätsel das ist. Ist das Quadrat unten in der Mitte frei?';
+    return 'Ich sehe nicht, welche Aufgabe das ist. Liegt genau eine Aufgabenkarte im Feld oben links?';
+  }
+  if (w.some((x) => x.kind === 'unknownLevel') || !known(r.levelId)) return 'Diese Aufgabenkarte kenne ich nicht. Ist sie aus dieser App gedruckt?';
   if (live) return 'Gut so! Halte noch kurz still …';
   return 'Ich kann die Felder nicht lesen. Probiere es nochmal von oben.';
 }

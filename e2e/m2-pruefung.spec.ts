@@ -11,14 +11,16 @@ import { frisch, lege } from './helfer/spiel';
  */
 const MM = 96 / 25.4;
 const TOL = 0.5; // K7: ±0.5 mm
+/** «Alles drucken» ab M3c: Aufgabenbogen (6 pro Blatt), Legeblatt, Kartenbogen. */
+const BLAETTER = Math.ceil(WORLD1.length / 6) + 2;
 const DIRS: Record<string, number> = { E: 0, S: 90, W: 180, N: 270 };
 
-async function druckvorschau(page: Page, knopf: string | RegExp) {
+async function druckvorschau(page: Page, knopf: string | RegExp, adresse = './#drucken') {
   await page.addInitScript(() => {
     (window as unknown as { __prints: number }).__prints = 0;
     window.print = () => { (window as unknown as { __prints: number }).__prints++; };
   });
-  await page.goto('./#drucken');
+  await page.goto(adresse);
   await page.getByRole('button', { name: knopf }).click();
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('.printroot .page').first()).toBeVisible();
@@ -55,13 +57,13 @@ test.describe('K1 Drucken', () => {
     await expect(page.locator('.printroot .page')).toHaveCount(1);
     await expect(page.locator('.printroot svg.sheet')).toHaveAttribute('aria-label', 'Kartenbogen');
     await expect.poll(() => page.evaluate(() => (window as unknown as { __prints: number }).__prints)).toBe(1);
-    for (const def of WORLD1) {
+    // ab M3c: Aufgabenbogen und Legeblatt statt Rätselblätter
+    for (const [knopf, blatt] of [['Aufgabenbogen drucken', 'Aufgabenbogen 1'], ['Legeblatt drucken', 'Legeblatt']]) {
       await page.emulateMedia({ media: 'screen' });
-      const code = puzzleCode(def.id);
-      await page.getByRole('button', { name: new RegExp(`^Rätsel ${code} .* drucken$`) }).click();
+      await page.getByRole('button', { name: knopf }).click();
       await page.emulateMedia({ media: 'print' });
       await expect(page.locator('.printroot .page')).toHaveCount(1);
-      await expect(page.locator('.printroot svg.sheet')).toHaveAttribute('aria-label', `Rätselblatt ${code}`);
+      await expect(page.locator('.printroot svg.sheet')).toHaveAttribute('aria-label', blatt);
     }
   });
 
@@ -70,7 +72,7 @@ test.describe('K1 Drucken', () => {
     await druckvorschau(page, 'Alles drucken');
     const pdf = (await page.pdf({ preferCSSPageSize: true, printBackground: true })).toString('latin1');
     const boxes = [...pdf.matchAll(/\/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)\s*\]/g)].map((m) => [Number(m[1]), Number(m[2])]);
-    expect(boxes.length).toBe(1 + WORLD1.length);
+    expect(boxes.length).toBe(BLAETTER);
     const PT = 72 / 25.4;
     for (const [w, h] of boxes) {
       expect(Math.abs(w / PT - 297)).toBeLessThan(1);
@@ -115,8 +117,9 @@ test.describe('K2/K7 Kartenbogen', () => {
   });
 });
 
-test.describe('K3/K6/K7 Rätselblätter', () => {
-  test.beforeEach(async ({ page }) => druckvorschau(page, 'Alles drucken'));
+// Altes Rätselblatt (Ecken 0–3): nicht mehr angeboten, aber unter #drucken/alt für den Korpus des Scanners
+test.describe('K3/K6/K7 Rätselblätter (alt)', () => {
+  test.beforeEach(async ({ page }) => druckvorschau(page, 'Alles drucken', './#drucken/alt'));
 
   test('jedes Blatt: Code, Titel, Aufgabe, erlaubte Karten, Pip in Startrichtung, maxCards Felder', async ({ page }) => {
     for (const def of WORLD1) {

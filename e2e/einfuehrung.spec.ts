@@ -100,7 +100,7 @@ test('K4: vier Bilderseiten mit Bild, kurzem Text, Vorlesen und «Weiter»; die 
     'Das ist Pip, der Igel. Pip will zum Stern.',
     'Pip läuft nur, wenn du ihm Karten gibst.',
     'Lege Karten in die Leiste. Dann tippe auf Los.',
-    'Am Tisch geht das auch: Karten aufs Blatt legen und mit Foto zeigen.'
+    'Am Tisch geht das auch: Aufgabenkarte und Karten aufs Legeblatt legen und mit Foto zeigen.'
   ];
   const vorlesen = await page.evaluate(() => 'speechSynthesis' in window);
   for (const [i, text] of seiten.entries()) {
@@ -189,8 +189,9 @@ test('K5/K6: geführte Übungen bis zum Ende, falsches Tippen ist keine Sackgass
 test('K6: Übungen erscheinen nicht im Druck', async ({ page }) => {
   await frisch(page);
   await page.goto('./#drucken');
-  await expect(page.locator('.docs > li')).toHaveCount(1 + WORLD1.length);
+  await expect(page.locator('.tasktile')).toHaveCount(WORLD1.length);
   await expect(page.locator('[data-doc^="t-"]')).toHaveCount(0);
+  await expect(page.locator('[data-task^="t-"]')).toHaveCount(0);
 });
 
 test('K7: «Anleitung» auf der Weltkarte startet die Einführung neu; Fortschritt bleibt', async ({ page }) => {

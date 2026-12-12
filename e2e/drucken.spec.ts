@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { WORLD1 } from '../src/content/world1';
-import { CARD_MARKER, levelMarker } from '../src/core/codes';
+import { CARD_MARKER } from '../src/core/codes';
 import { CARD_SHEET } from '../src/print/layout';
 import { ohneEinfuehrung } from './helfer/spiel';
 
 const MM = 96 / 25.4; // CSS-Pixel pro Millimeter
+const AUFGABENBOGEN = Math.ceil(WORLD1.length / 6);
 
 test.describe('Druckmaterial', () => {
   test.beforeEach(async ({ page }) => {
@@ -14,10 +15,16 @@ test.describe('Druckmaterial', () => {
     await page.getByRole('button', { name: 'Karten und Rätsel ausdrucken' }).click();
   });
 
-  test('Vorschau zeigt Kartenbogen und alle Rätselblätter', async ({ page }) => {
+  test('Vorschau zeigt Aufgabenbogen, Legeblatt und Kartenbogen, kein altes Rätselblatt', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'Zum Ausdrucken' })).toBeVisible();
-    await expect(page.locator('.docs > li')).toHaveCount(1 + WORLD1.length);
-    for (const def of WORLD1) await expect(page.locator(`[data-doc="${def.id}"]`)).toBeVisible();
+    for (const h of ['Aufgaben', 'Legeblatt', 'Kartenbogen']) await expect(page.getByRole('heading', { name: h, exact: true })).toBeVisible();
+    await expect(page.locator('[data-doc^="aufgaben-"]')).toHaveCount(AUFGABENBOGEN);
+    await expect(page.locator('[data-doc="legeblatt"] svg.sheet')).toBeVisible();
+    await expect(page.locator('[data-doc="karten"] svg.sheet')).toBeVisible();
+    for (const def of WORLD1) {
+      await expect(page.locator(`[data-doc="${def.id}"]`)).toHaveCount(0);
+      await expect(page.locator(`[data-doc^="aufgaben-"] .taskcard[data-task="${def.id}"]`)).toHaveCount(1);
+    }
   });
 
   test('Alles drucken ergibt eine A4-Seite pro Blatt in Originalgrösse', async ({ page, browserName }) => {
@@ -25,12 +32,14 @@ test.describe('Druckmaterial', () => {
     await page.getByRole('button', { name: 'Alles drucken' }).click();
     await page.emulateMedia({ media: 'print' });
     const pages = page.locator('.printroot .page');
-    await expect(pages).toHaveCount(1 + WORLD1.length);
-    const box = await pages.first().locator('svg.sheet').boundingBox();
-    expect(Math.abs(box!.width - 297 * MM)).toBeLessThan(1);
-    expect(Math.abs(box!.height - 210 * MM)).toBeLessThan(1);
+    await expect(pages).toHaveCount(AUFGABENBOGEN + 2);
+    for (let i = 0; i < AUFGABENBOGEN + 2; i++) {
+      const box = await pages.nth(i).locator('svg.sheet').boundingBox();
+      expect(Math.abs(box!.width - 297 * MM)).toBeLessThan(1);
+      expect(Math.abs(box!.height - 210 * MM)).toBeLessThan(1);
+    }
     const pdf = await page.pdf({ width: '297mm', height: '210mm', printBackground: true });
-    expect((pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(1 + WORLD1.length);
+    expect((pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(AUFGABENBOGEN + 2);
   });
 
   test('Kartenbogen: richtige Anzahl Karten, je mit ihrem Marker', async ({ page }) => {
@@ -46,14 +55,17 @@ test.describe('Druckmaterial', () => {
     expect(Math.abs(card!.width - 27.4 * MM)).toBeLessThan(2);
   });
 
-  test('Rätselblatt: Code, Eckmarker, Rätselmarker und Felder', async ({ page }) => {
+  test('Aufgabenkarte: Code, Titel, Aufgabe, erlaubte Karten, höchstens N, Rätselmarker', async ({ page }) => {
     const def = WORLD1[2];
-    await page.getByRole('button', { name: /^Rätsel 1-3 .* drucken$/ }).click();
+    await page.getByRole('button', { name: 'Aufgabenbogen drucken' }).click();
     await page.emulateMedia({ media: 'print' });
-    const sheet = page.locator('.printroot svg.sheet');
-    await expect(sheet.locator('.pcode')).toHaveText('1-3');
-    for (const m of [0, 1, 2, 3]) await expect(sheet.locator(`.marker[data-marker="${m}"]`)).toHaveCount(1);
-    await expect(sheet.locator(`.marker[data-marker="${levelMarker(def.id)}"]`)).toHaveCount(1);
-    await expect(sheet.locator('.pslot')).toHaveCount(def.maxCards);
+    const card = page.locator(`.printroot .taskcard[data-task="${def.id}"]`);
+    await expect(card.locator('.pcode')).toHaveText('1-3');
+    await expect(card.locator('.ptitle')).toHaveText(def.title);
+    await expect(card.locator('.pgoal')).toHaveText('Bringe Pip zum Stern.');
+    await expect(card.locator('.allowed > g')).toHaveCount(def.cards.length);
+    await expect(card.locator('.pmax')).toHaveText(`höchstens ${def.maxCards} Karten`);
+    await expect(card.locator('.marker')).toHaveCount(1);
+    await expect(card.locator('.pmarkcode')).toHaveText('1-3');
   });
 });

@@ -14,7 +14,8 @@ Technische ID: `w1-03`. Direktaufruf: `https://goerks.github.io/logikarte/#w1-03
 
 | Nummer | Bedeutung |
 |---|---|
-| 0–3 | Eckmarker des Blattes (oben links, oben rechts, unten rechts, unten links) |
+| 0–3 | Eckmarker des alten Rätselblatts (oben links, oben rechts, unten rechts, unten links) |
+| 4–7 | Eckmarker des Legeblatts (ab M3c), gleiche Reihenfolge und Lage (`cornerCenters()`) |
 | 8 | Karte «vor» |
 | 9 | Karte «links» |
 | 10 | Karte «rechts» |
@@ -28,6 +29,7 @@ Technische ID: `w1-03`. Direktaufruf: `https://goerks.github.io/logikarte/#w1-03
 
 Mehrere Karten derselben Art tragen denselben Marker; die Position auf dem Blatt ergibt die Reihenfolge.
 Marker werden mit weissem Ruherand gedruckt (mindestens eine Zelle), Kartenmarker 8 mm, Rätselmarker 16 mm, Eckmarker 14 mm. Masse: `src/print/layout.ts`.
+Ab M3c steht der Rätselmarker auf der Aufgabenkarte (`TASK_MARKER`), nicht mehr auf dem Blatt.
 
 ## Scanner (M3)
 
@@ -46,7 +48,11 @@ Code: `src/scan/` – `scan.ts` (Foto → `ScanResult`), `aruco.ts` (Markersuche
    (wie `maxHammingDistance: 3`). Verglichen wird nur mit Nummern mit Bedeutung (`markerMeaning`). Fehlen
    Ecken oder Rätselmarker, wird mit anderem Fenster der adaptiven Schwelle (Radius 4, dann 2, dann 7 px)
    nochmals gesucht.
-3. **Blatt:** Kein Eckmarker und kein Rätselmarker → `noSheet`; sind dabei mindestens 8 Kartenmarker zu sehen,
+3. **Welches Blatt:** Eckmarker 0–3 = altes Rätselblatt, 4–7 = Legeblatt (M3c, eigener Abschnitt unten). Es gilt
+   das Blatt mit mehr gefundenen Ecken; gleich viele (mindestens eine) von beiden → keine Felder,
+   `missingCorner` mit leerer Liste (Ecken unstimmig). `ScanResult.sheet` sagt `'puzzle'` oder `'lay'`.
+   Die Schritte 3–5 unten gelten für das alte Rätselblatt.
+   **Blatt:** Kein Eckmarker und kein Rätselmarker → `noSheet`; sind dabei mindestens 8 Kartenmarker zu sehen,
    zusätzlich `cardSheet` (wohl der Kartenbogen statt des Rätselblatts). Rätselmarker → `levelId`; nicht lesbar
    → `noLevel`, unbekannt → `unknownLevel` (dann keine Felder). Bei mehreren Eckmarkern derselben Nummer gilt
    der mit kleinerem Hamming-Abstand, bei Gleichstand der grössere.
@@ -79,6 +85,27 @@ Code: `src/scan/` – `scan.ts` (Foto → `ScanResult`), `aruco.ts` (Markersuche
    (orange) auch bei Überbelichtung; warmes Licht färbt das Papier mit und stört darum nicht.
    Kartenmitte in keinem Feld → `outsideSlot` mit Anzahl.
 
+**Legeblatt (M3c, Ecken 4–7)**
+
+- Durchgang 1 gilt als vollständig, wenn vier Ecken 4–7 und ein Rätselmarker im Aufgabenfeld gefunden sind;
+  sonst wie oben mit weiteren Fenstergrössen.
+- **Homographie** aus den Mittelpunkten der Ecken 4–7 auf dieselben `cornerCenters()`. Fehlt genau eine Ecke:
+  Ausgleich über die je vier Markerecken der drei übrigen Eckmarker (12 Punkte); `missingCorner` nennt sie.
+  Fehlen mehr: `missingCorner`, kein Rätsel, keine Felder (ohne Entzerrung ist nicht zu sagen, welche
+  Aufgabenkarte im Feld liegt).
+- **Probe:** Die Aufgabenkarte liegt lose, der Rätselmarker taugt nicht als Probe. Stattdessen müssen alle vier
+  Ecken jedes gefundenen Eckmarkers (16 Punkte) auf 2.5 mm an ihrer Sollage liegen (`layPlausible`). In die
+  Rechnung gehen nur die Mittelpunkte ein, die Markerecken prüfen also unabhängig Grösse (14 mm), Form und
+  Drehung jedes Eckmarkers; im Rückfall prüfen sie die Restfehler der Ausgleichsrechnung. Gemessen am Einstellsatz:
+  grösste Abweichung 0.85 mm (95 % unter 0.6 mm). Fällt die Probe durch: keine Felder, `missingCorner` mit leerer Liste.
+- **Aufgabe:** Es zählen nur Rätselmarker, deren Mitte (in mm) im Aufgabenfeld `layBoardLayout().taskField` liegt,
+  mit 10 mm Toleranz, und deren Grösse 16 mm × 0.8–1.25 ist (Aufgabenkarte und Legeblatt können mit verschiedenem
+  Massstab gedruckt sein). Rätselmarker ausserhalb (Aufgabenkarten neben dem Blatt) werden ignoriert. Zwei
+  verschieden gelesene Marker an derselben Stelle (unter 5 mm) gelten als einer (der mit kleinerem Hamming-Abstand).
+  Keiner → `noTask`, kein Rätsel, keine Felder. Zwei verschiedene → `noLevel`. Unbekannt → `unknownLevel`.
+- **Felder:** immer die 15 Felder aus `layBoardLayout().slots`, gelesen wie beim Rätselblatt (Schritte 5–7).
+  `slots` hat Länge 15; Karten jenseits von `maxCards` werden normal gemeldet, die App entscheidet.
+
 **Mehrheitsentscheid `vote(results)`:** Es zählen die Bilder des häufigsten Rätsels mit gelesenen Feldern.
 Pro Feld wird eine Karte oder «leer» nur mit absoluter Mehrheit übernommen und nur, wenn kein Bild eine
 andere Karte sah; sonst «?». Kommen zwei Rätsel gleich oft vor: kein Rätsel, keine Felder, `noLevel`.
@@ -93,6 +120,11 @@ Prüfung mit `npm run korpus` (Teil von `npx vitest run`), beide Sätze getrennt
 0 falsche Karten oder Rätsel, höchstens 2 % unerkannte Felder, Bilder ohne Blatt abgewiesen, Median der
 Laufzeit unter 600 ms (Node; das Maximum wird nur berichtet, damit langsame CI-Rechner nicht scheitern).
 Bericht: `docs/etappen/M3-korpus.md` (`KORPUS_BERICHT=1 npm run korpus` schreibt ihn neu).
+- Legeblatt (M3c): `node e2e/korpus/erzeuge.mjs --blatt legeblatt` nimmt Legeblatt und Aufgabenkarten aus dem
+  Druck-Bildschirm `#drucken` (das alte Rätselblatt kommt aus `#drucken/alt`).
+  Korpus `test-fotos/legeblatt/` (Seed 20261212, 45 Bilder) zum Einstellen; Prüfsatz
+  `test-fotos/legeblatt-pruefsatz/` (Seed 7319, `--hart`, 20 Bilder) nur zum Prüfen. Gleiche Grenzen, im selben
+  Test (`npm run korpus`). Bericht `docs/etappen/M3c-korpus.md` (`KORPUS_BERICHT=M3c npm run korpus`).
 
 **Einbindung von js-aruco2:** Die Bibliothek hängt `CV` und `AR` an `this` und exportiert nichts. Im
 Worker-Build ist `this` undefiniert; darum lädt `aruco.ts` den Quelltext mit `?raw` (als Text ins Bundle)

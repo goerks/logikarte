@@ -373,7 +373,7 @@ test('K6: echte Bilder ohne Blatt (Tisch, Kartenbogen, lose Karten) ergeben je e
     await waehleFoto(page, join(KORPUS, `${n}.jpg`));
     await expect.poll(() => scans(page).then((s) => s.length), { timeout: 15_000 }).toBe(1);
     await expect(seen(page)).toHaveCount(0);
-    await expect(page.getByRole('status')).toHaveText(/Ich finde kein Rätselblatt|Ich sehe nicht, welches Rätsel|Das ist der Kartenbogen/);
+    await expect(page.getByRole('status')).toHaveText(/Ich finde kein Legeblatt|Ich sehe nicht, welche|Lege die Aufgabenkarte|Das ist der Kartenbogen/);
   }
 });
 

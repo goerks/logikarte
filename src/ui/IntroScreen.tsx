@@ -51,31 +51,40 @@ function ArtBar() {
   );
 }
 
-/** Bild 4: Blatt mit Karten auf dem Tisch, darüber das iPad mit Kamera. */
+/** Bild 4: Legeblatt auf dem Tisch, Aufgabenkarte oben links, Karten in den Feldern, darüber das iPad mit Kamera. */
 function ArtTable() {
-  const cell = (x: number, y: number) => <rect key={`${x}-${y}`} x={62 + x * 30} y={44 + y * 30} width="30" height="30" fill={(x + y) % 2 ? '#86cc62' : '#93d56d'} />;
+  const cell = (x: number, y: number) => <rect key={`${x}-${y}`} x={60 + x * 12} y={78 + y * 12} width="12" height="12" fill={(x + y) % 2 ? '#86cc62' : '#93d56d'} />;
   const cells = [];
-  for (let y = 0; y < 3; y++) for (let x = 0; x < 5; x++) cells.push(cell(x, y));
+  for (let y = 0; y < 3; y++) for (let x = 0; x < 4; x++) cells.push(cell(x, y));
+  const laid: CardKind[] = ['move', 'turnL', 'move', 'pick'];
   return (
     <svg viewBox="0 0 400 260" class="art wide" aria-hidden="true">
       <rect width="400" height="260" rx="24" fill="#e0b07a" />
       {[60, 130, 200].map((y) => <path key={y} d={`M0 ${y}H400`} stroke="#c9945c" stroke-width="3" />)}
       <g transform="rotate(-4 160 130)">
-        <rect x="40" y="26" width="240" height="190" rx="6" fill="#fff" stroke="#cfc7ab" stroke-width="2" />
-        {cells}
-        <polygon points="187,62 191,72 202,72 193,79 197,90 187,83 177,90 181,79 172,72 183,72" fill="#ffd23f" stroke="#1d1a3a" stroke-width="2" />
-        {(['move', 'turnL', 'move', 'pick'] as CardKind[]).map((k, i) => (
-          <g key={i} transform={`translate(${66 + i * 44} 150) rotate(${[-6, 4, -2, 7][i]} 18 22)`}>
-            <rect width="36" height="44" rx="6" fill={COLOR[k]} />
-            <svg x="4" y="6" width="28" height="28" viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">{ICON[k]}</svg>
+        <rect x="30" y="30" width="250" height="180" rx="6" fill="#fff" stroke="#cfc7ab" stroke-width="2" />
+        <rect x="44" y="50" width="80" height="94" rx="6" fill="#fffbea" stroke="#8d88b8" stroke-width="2" stroke-dasharray="6 4" />
+        <g transform="rotate(3 84 97)">
+          <rect x="50" y="56" width="68" height="82" rx="4" fill="#fff" stroke="#1d1a3a" stroke-width="1.5" />
+          <rect x="56" y="61" width="20" height="12" rx="3" fill="#ffd23f" stroke="#1d1a3a" stroke-width="1.2" />
+          {cells}
+          <polygon points="102,85 104,90 109,90 105,93 107,98 102,95 97,98 99,93 95,90 100,90" fill="#ffd23f" stroke="#1d1a3a" stroke-width="1" />
+        </g>
+        {Array.from({ length: 10 }, (_, i) => (
+          <rect key={i} x={140 + (i % 5) * 27} y={56 + Math.floor(i / 5) * 38} width="24" height="33" rx="4" fill="#f4f1ff" stroke="#8d88b8" stroke-width="1.5" stroke-dasharray="4 3" />
+        ))}
+        {laid.map((k, i) => (
+          <g key={i} transform={`translate(${140 + i * 27} 56) rotate(${[-4, 3, -2, 5][i]} 12 16)`}>
+            <rect width="24" height="33" rx="4" fill={COLOR[k]} />
+            <svg x="3" y="5" width="18" height="18" viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">{ICON[k]}</svg>
           </g>
         ))}
       </g>
-      <g transform="rotate(8 330 120)">
-        <rect x="262" y="40" width="124" height="170" rx="18" fill="#1d1a3a" />
-        <rect x="272" y="52" width="104" height="146" rx="8" fill="#2f2b5a" />
-        <circle cx="324" cy="125" r="30" fill="#fff" />
-        <g transform="translate(306 107) scale(1.5)" fill="none" stroke="#1d1a3a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <g transform="rotate(8 330 140)">
+        <rect x="270" y="70" width="120" height="164" rx="18" fill="#1d1a3a" />
+        <rect x="280" y="82" width="100" height="140" rx="8" fill="#2f2b5a" />
+        <circle cx="330" cy="152" r="30" fill="#fff" />
+        <g transform="translate(312 134) scale(1.5)" fill="none" stroke="#1d1a3a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
           <path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h3L9 4.5h6L16.5 7h3A1.5 1.5 0 0 1 21 8.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z" /><circle cx="12" cy="13.5" r="3.8" />
         </g>
       </g>

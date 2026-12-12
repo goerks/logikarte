@@ -38,19 +38,34 @@ test('K1: Foto im Rätsel öffnet den Sucher für dieses Rätsel, Zurück führt
   await expect(page.getByRole('heading', { name: 'Um die Ecke' })).toBeVisible();
 });
 
-test('Foto ohne Rätselblatt ergibt eine Meldung, kein Rätsel (K6)', async ({ page }) => {
+test('Foto ohne Legeblatt ergibt eine Meldung, kein Rätsel (K6)', async ({ page }) => {
   await scannerLiefert(page, ergebnis(null, [], [{ kind: 'noSheet' }]));
   await page.goto('./#foto');
   await waehleFoto(page);
-  await expect(page.getByRole('status')).toHaveText('Ich finde kein Rätselblatt. Ist das ganze Blatt im Bild?');
+  await expect(page.getByRole('status')).toHaveText('Ich finde kein Legeblatt. Ist das ganze Blatt im Bild?');
   await expect(page.getByRole('heading', { name: 'Foto' })).toBeVisible();
 });
 
-test('Rätselmarker nicht lesbar: Hinweis auf das Quadrat unten in der Mitte', async ({ page }) => {
-  await scannerLiefert(page, ergebnis(null, [], [{ kind: 'noLevel' }]));
+test('altes Rätselblatt, Rätselmarker nicht lesbar: Hinweis auf das Quadrat unten in der Mitte', async ({ page }) => {
+  await scannerLiefert(page, { ...ergebnis(null, [], [{ kind: 'noLevel' }]), sheet: 'puzzle' });
   await page.goto('./#foto');
   await waehleFoto(page);
   await expect(page.getByRole('status')).toContainText('Ist das Quadrat unten in der Mitte frei?');
+});
+
+test('M3c Legeblatt: keine Aufgabenkarte im Feld oder zwei verschiedene: kindgerechter Hinweis (K5)', async ({ page }) => {
+  await page.goto('./#foto');
+  for (const [r, text] of [
+    [{ ...ergebnis(null, [], [{ kind: 'noTask' }]), sheet: 'lay' }, 'Lege die Aufgabenkarte in das Feld oben links.'],
+    [{ ...ergebnis(null, [], [{ kind: 'noLevel' }]), sheet: 'lay' }, 'Ich sehe nicht, welche Aufgabe das ist. Liegt genau eine Aufgabenkarte im Feld oben links?'],
+    [{ ...ergebnis(null, [], [{ kind: 'unknownLevel', id: 'w9-01' }]), sheet: 'lay' }, 'Ich sehe nicht, welche Aufgabe das ist. Liegt genau eine Aufgabenkarte im Feld oben links?'],
+    [{ ...ergebnis('w9-01', [], [{ kind: 'unknownLevel', id: 'w9-01' }]), sheet: 'lay' }, 'Diese Aufgabenkarte kenne ich nicht. Ist sie aus dieser App gedruckt?']
+  ] as const) {
+    await scannerLiefert(page, r);
+    await waehleFoto(page);
+    await expect(page.getByRole('status')).toHaveText(text);
+    await expect(page.getByRole('heading', { name: /^Ich sehe / })).toHaveCount(0);
+  }
 });
 
 test('K4: Bestätigung zeigt Karten in Feldreihenfolge, Antippen öffnet die Auswahl, «Los» startet Pip', async ({ page }) => {
@@ -127,7 +142,7 @@ test('F1: gewähltes Foto mit Rätselmarker, aber ohne lesbare Felder: Meldung s
     [ergebnis('w1-02', [], [{ kind: 'missingCorner', corners: [] }]), 'Das Blatt ist zu schräg oder unscharf. Probiere es nochmal von oben.'],
     [ergebnis('w1-02', [], [{ kind: 'missingCorner', corners: [1, 2] }]), 'Ich sehe die Ecken oben rechts und unten rechts nicht.'],
     [ergebnis('w1-02', []), 'Ich kann die Felder nicht lesen. Probiere es nochmal von oben.'],
-    [ergebnis(null, [], [{ kind: 'noSheet' }, { kind: 'cardSheet' }]), 'Das ist der Kartenbogen. Fotografiere das Rätselblatt mit deinen Karten.']
+    [ergebnis(null, [], [{ kind: 'noSheet' }, { kind: 'cardSheet' }]), 'Das ist der Kartenbogen. Fotografiere das Legeblatt mit deinen Karten.']
   ] as const) {
     await scannerLiefert(page, r);
     await waehleFoto(page);
@@ -238,5 +253,5 @@ test('echtes Korpusbild ohne Rätselblatt ergibt eine Meldung, kein Rätsel (K6)
   await page.goto('./#foto');
   await waehleFoto(page, leer[0].jpg);
   expect(await warteAufFoto(page)).toBe(false);
-  await expect(page.getByRole('status')).toHaveText(/Ich finde kein Rätselblatt|Ich sehe nicht, welches Rätsel|Das ist der Kartenbogen/);
+  await expect(page.getByRole('status')).toHaveText(/Ich finde kein Legeblatt|Ich sehe nicht, welche|Lege die Aufgabenkarte|Das ist der Kartenbogen/);
 });

@@ -9,7 +9,14 @@
 // dann Unschärfe, Licht, Schatten, Rauschen, JPEG. (CSS-3D würde nahe Bildteile unscharf hochskalieren.)
 // Neben jedes Bild kommt <name>.json mit der erwarteten Lösung.
 //
-//   node e2e/korpus/erzeuge.mjs [--port 4174] [--no-build] [--seed N] [--out ordner] [--pro-raetsel N] [--hart]
+//   node e2e/korpus/erzeuge.mjs [--port 4174] [--no-build] [--seed N] [--out ordner] [--pro-raetsel N] [--hart] [--blatt legeblatt]
+//
+// --blatt legeblatt (M3c): Legeblatt (Ecken 4–7) aus der Druckansicht (#drucken, data-doc="legeblatt") mit einer
+// Aufgabenkarte (svg.taskcard[data-task]) im Aufgabenfeld, leicht verschoben und gedreht; manchmal weitere
+// Aufgabenkarten neben dem Blatt (müssen ignoriert werden), manchmal keine (Erwartung noTask).
+//   Korpus:    node e2e/korpus/erzeuge.mjs --blatt legeblatt
+//   Prüfsatz:  node e2e/korpus/erzeuge.mjs --blatt legeblatt --seed 7319 --out test-fotos/legeblatt-pruefsatz --pro-raetsel 3 --hart
+// Ohne --blatt: altes Rätselblatt (Ecken 0–3) aus #drucken/alt.
 //
 // Fester Zufalls-Seed: Ein zweiter Lauf erzeugt dieselben Bilder.
 // Korpus (zum Entwickeln):  node e2e/korpus/erzeuge.mjs
@@ -24,11 +31,12 @@ import { chromium } from 'playwright';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const DIST = join(ROOT, 'node_modules/.korpus-dist'); // eigener Build-Ordner, stört dist/ der anderen nicht
 const arg = (name, def) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : def; };
-const OUT = resolve(ROOT, arg('--out', 'test-fotos'));
+const LAY = arg('--blatt', 'raetselblatt') === 'legeblatt';
+const OUT = resolve(ROOT, arg('--out', LAY ? 'test-fotos/legeblatt' : 'test-fotos'));
 const PORT = Number(arg('--port', '4174'));
 const W = 1600, H = 1200;
-const SEED = Number(arg('--seed', '20261211'));
-const PER_LEVEL = Number(arg('--pro-raetsel', '9'));
+const SEED = Number(arg('--seed', LAY ? '20261212' : '20261211'));
+const PER_LEVEL = Number(arg('--pro-raetsel', LAY ? '8' : '9'));
 // Härter (Prüfsatz): stärker geneigt, unschärfer, kleiner im Bild, mehr Rauschen, dunkleres Licht
 const HARD = process.argv.includes('--hart');
 
@@ -57,6 +65,10 @@ const SLOT = { w: 29, h: 37, cols: 5 };
 const CARD = { w: 28, h: 36 };
 const slotRect = (i) => ({ x: PAGE.w - 12 - SLOT.cols * SLOT.w + (i % SLOT.cols) * SLOT.w, y: 46 + Math.floor(i / SLOT.cols) * SLOT.h });
 const KINDS = ['move', 'turnL', 'turnR', 'pick'];
+// Legeblatt (wie layBoardLayout() und TASK_CARD in src/print/layout.ts)
+const TASK_CARD = { w: 99, h: 105 };
+const TASK_FIELD = { x: 24, y: 44, w: TASK_CARD.w + 4, h: TASK_CARD.h + 4 };
+const LAY_SLOTS = 15;
 
 async function waitForServer(url, ms = 60_000) {
   const t0 = Date.now();
@@ -69,7 +81,9 @@ async function waitForServer(url, ms = 60_000) {
 
 /** Szene für ein Bild. Alle Zufallswerte werden hier gezogen, damit der Lauf reproduzierbar ist. */
 function makeScene(r, level, kind) {
-  const n = level.maxCards;
+  const n = kind === 'lay' ? LAY_SLOTS : level.maxCards;
+  // Legeblatt: Karten bis maxCards, selten eine Karte mehr (der Scanner meldet sie, die App entscheidet)
+  const limit = kind === 'lay' ? Math.min(LAY_SLOTS, level.maxCards + (r.chance(0.1) ? 1 : 0)) : n;
   const scene = {
     kind, // 'sheet' | 'negative-empty' | 'negative-cardsheet' | 'negative-cards'
     levelId: level?.id ?? null,
@@ -91,13 +105,15 @@ function makeScene(r, level, kind) {
     clutter: Array.from({ length: r.int(0, 4) }, () => ({ x: r.range(-60, 330), y: r.range(-60, 240), w: r.range(20, 90), h: r.range(6, 60), rot: r.range(0, 180), hue: r.range(0, 360), l: r.range(30, 90) })),
     cards: [],
     loose: [], // Karten neben dem Blatt
-    coverCorner: null
+    coverCorner: null,
+    task: null,       // Aufgabenkarte im Feld (Legeblatt)
+    extraTasks: []    // Aufgabenkarten neben dem Blatt
   };
-  if (kind === 'sheet') {
+  if (kind === 'sheet' || kind === 'lay') {
     const cardScale = r.chance(0.8) ? scene.printScale : r.range(0.9, 1);
     scene.cardScale = cardScale;
     const allowed = level.cards;
-    const count = r.int(Math.max(1, Math.floor(n * 0.4)), n);
+    const count = r.int(Math.max(1, Math.floor(limit * 0.4)), limit);
     const slots = new Array(n).fill(null);
     // Meist von vorne gefüllt, mal mit Lücken dazwischen
     const gaps = r.chance(0.5);
@@ -129,12 +145,27 @@ function makeScene(r, level, kind) {
     scene.slots = slots;
     if (r.chance(0.15)) scene.loose.push({ kind: r.pick(KINDS), x: r.pick([-40, PAGE.w + 10]), y: r.range(20, 150), rot: r.range(0, 360) });
   }
+  if (kind === 'lay') {
+    scene.task = { id: level.id, dx: r.range(-5, 5), dy: r.range(-5, 5), rot: r.range(-8, 8), scale: r.chance(0.6) ? scene.printScale : r.range(0.9, 1) };
+    // Weitere Aufgabenkarten neben dem Blatt (links, oben oder unten), ganz ausserhalb des Blatts
+    if (r.chance(0.35)) {
+      const sides = ['links', 'oben', 'unten'];
+      for (let k = r.int(1, 2); k > 0; k--) {
+        const side = sides.splice(r.int(0, sides.length - 1), 1)[0];
+        const gap = r.range(4, 15);
+        const pos = side === 'links' ? { x: -TASK_CARD.w - gap, y: r.range(-10, PAGE.h - TASK_CARD.h + 10) }
+          : side === 'oben' ? { x: r.range(0, PAGE.w - TASK_CARD.w), y: -TASK_CARD.h - gap }
+            : { x: r.range(0, PAGE.w - TASK_CARD.w), y: PAGE.h + gap };
+        scene.extraTasks.push({ ...pos, rot: r.range(-20, 20), scale: r.range(0.9, 1), id: null }); // id später
+      }
+    }
+  }
   return scene;
 }
 
 function sceneHtml(scene, assets) {
   const s = scene;
-  const sheet = s.kind === 'sheet' ? assets.sheets[s.levelId] : s.kind === 'negative-cardsheet' ? assets.cardSheet : null;
+  const sheet = s.kind === 'sheet' ? assets.sheets[s.levelId] : s.kind === 'lay' ? assets.laySheet : s.kind === 'negative-cardsheet' ? assets.cardSheet : null;
   const cardSvg = (c, x, y, scale) => {
     const a = assets.cards[c.kind];
     // Karte um ihren Mittelpunkt drehen; (x, y) = gewünschte linke obere Ecke ohne Drehung
@@ -143,10 +174,20 @@ function sceneHtml(scene, assets) {
     return `<g transform="translate(${cx} ${cy}) rotate(${c.rot}) scale(${scale}) translate(${-CARD.w / 2 - a.x} ${-CARD.h / 2 - a.y})">`
       + `<rect x="${a.x + 0.9}" y="${a.y + 1.1}" width="${CARD.w - 1.2}" height="${CARD.h - 1.2}" rx="2.4" fill="rgba(0,0,0,.22)"/>${a.html}</g>`;
   };
+  // Aufgabenkarte (ausgeschnitten, weiss, mit leichtem Schatten), (cx, cy) = Kartenmitte
+  const taskSvg = (t, cx, cy) => `<g transform="translate(${cx} ${cy}) rotate(${t.rot}) scale(${t.scale}) translate(${-TASK_CARD.w / 2} ${-TASK_CARD.h / 2})">`
+    + `<rect x="0.8" y="1.1" width="${TASK_CARD.w}" height="${TASK_CARD.h}" fill="rgba(0,0,0,.18)"/>`
+    + `<rect width="${TASK_CARD.w}" height="${TASK_CARD.h}" fill="#fff" stroke="#e4e2ec" stroke-width="0.2"/>`
+    + `<g font-family="Nunito, sans-serif">${assets.tasks[t.id]}</g></g>`;
   let inner = '';
   if (sheet) {
-    const sc = s.kind === 'sheet' ? s.printScale : 1;
+    const sc = s.kind === 'sheet' || s.kind === 'lay' ? s.printScale : 1;
     inner += `<g transform="translate(${PAGE.w / 2} ${PAGE.h / 2}) scale(${sc}) translate(${-PAGE.w / 2} ${-PAGE.h / 2})">${sheet}</g>`;
+  }
+  if (s.task) {
+    // Mitte des Aufgabenfelds im gedruckten (skalierten) Blatt, plus Verschiebung des Kindes
+    const fx = TASK_FIELD.x + TASK_FIELD.w / 2, fy = TASK_FIELD.y + TASK_FIELD.h / 2;
+    inner += taskSvg(s.task, PAGE.w / 2 + (fx - PAGE.w / 2) * s.printScale + s.task.dx, PAGE.h / 2 + (fy - PAGE.h / 2) * s.printScale + s.task.dy);
   }
   const cards = [...s.cards].sort((a, b) => Number(a.crooked) - Number(b.crooked));
   for (const c of cards) {
@@ -156,6 +197,7 @@ function sceneHtml(scene, assets) {
     inner += cardSvg(c, mx - (CARD.w * ks) / 2 + c.dx, my - (CARD.h * ks) / 2 + c.dy, ks);
   }
   for (const c of s.loose) inner += cardSvg(c, c.x, c.y, 1);
+  for (const t of s.extraTasks) inner += taskSvg(t, t.x + TASK_CARD.w / 2, t.y + TASK_CARD.h / 2);
   const paper = sheet ? `<rect width="${PAGE.w}" height="${PAGE.h}" fill="#fff"/>` : '';
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE.w} ${PAGE.h}" width="${PAGE.w}" height="${PAGE.h}" style="overflow:visible;position:absolute;left:0;top:0">
     ${paper}${inner}</svg>`;
@@ -340,20 +382,30 @@ async function main() {
     const browser = await chromium.launch();
     const page = await browser.newPage({ viewport: { width: FW, height: FH }, deviceScaleFactor: 1 });
     await page.addInitScript(() => { window.print = () => {}; });
-    await page.goto(`${base}#drucken`);
+    // Altes Rätselblatt nur noch unter #drucken/alt; Legeblatt und Aufgabenkarten im Druck-Bildschirm #drucken
+    await page.goto(`${base}#drucken${LAY ? '' : '/alt'}`);
     await page.locator('[data-doc="karten"] svg.sheet').waitFor();
+    if (LAY) await page.locator('[data-doc="legeblatt"] svg.sheet').waitFor();
     await page.evaluate(() => document.fonts.ready);
-    const assets = await page.evaluate(() => {
+    const assets = await page.evaluate((LAY) => {
       const strip = (svg) => {
         const c = svg.cloneNode(true);
         c.querySelector(':scope > rect')?.remove(); // weisser Seitenhintergrund kommt separat
         return c.innerHTML;
       };
-      const sheets = {};
-      for (const li of document.querySelectorAll('.docs > li[data-doc]')) {
-        const id = li.getAttribute('data-doc');
-        if (id !== 'karten') sheets[id] = strip(li.querySelector('svg.sheet'));
+      const sheets = {}, tasks = {};
+      if (!LAY) {
+        for (const li of document.querySelectorAll('.docs > li[data-doc]')) {
+          const id = li.getAttribute('data-doc');
+          if (id !== 'karten') sheets[id] = strip(li.querySelector('svg.sheet'));
+        }
       }
+      // Aufgabenkarten: eigene Koordinaten 0..99 × 0..105 mm (viewBox der Karte)
+      for (const t of document.querySelectorAll('svg.taskcard[data-task]')) {
+        const id = t.getAttribute('data-task');
+        if (!tasks[id]) tasks[id] = t.innerHTML;
+      }
+      const lay = document.querySelector('[data-doc="legeblatt"] svg.sheet');
       const cards = {};
       for (const g of document.querySelectorAll('[data-doc="karten"] .pcard')) {
         const k = g.getAttribute('data-card');
@@ -361,8 +413,8 @@ async function main() {
         const r = g.querySelector('rect');
         cards[k] = { html: g.outerHTML, x: Number(r.getAttribute('x')) - 0.6, y: Number(r.getAttribute('y')) - 0.6 };
       }
-      return { sheets, cards, cardSheet: strip(document.querySelector('[data-doc="karten"] svg.sheet')) };
-    });
+      return { sheets, tasks, cards, laySheet: lay ? strip(lay) : null, cardSheet: strip(document.querySelector('[data-doc="karten"] svg.sheet')) };
+    }, LAY);
     // Rätsel (erlaubte Karten, Felder) direkt aus dem Inhalt; Node 22 liest .ts ohne Typen
     const { WORLD1: levelDefs } = await import('../../src/content/world1.ts');
     // Nur Bilder und Lösungen dieses Ordners ersetzen, Unterordner (z.B. pruefsatz/) bleiben
@@ -371,16 +423,29 @@ async function main() {
 
     const r = rng(SEED);
     const jobs = [];
-    for (const def of levelDefs) {
-      if (!assets.sheets[def.id]) throw new Error(`Blatt ${def.id} fehlt in der Druckansicht`);
-      for (let k = 0; k < PER_LEVEL; k++) jobs.push({ name: `${def.id}-${String(k + 1).padStart(2, '0')}`, def, kind: 'sheet' });
+    if (LAY) {
+      if (!assets.laySheet) throw new Error('Legeblatt fehlt in der Druckansicht (#drucken, data-doc="legeblatt")');
+      for (const def of levelDefs) {
+        if (!assets.tasks[def.id]) throw new Error(`Aufgabenkarte ${def.id} fehlt in der Druckansicht`);
+        for (let k = 0; k < PER_LEVEL; k++) jobs.push({ name: `${def.id}-${String(k + 1).padStart(2, '0')}`, def, kind: 'lay' });
+      }
+      // Zwei Bilder mit verdeckter Ecke (Rückfall über drei Eckmarker)
+      jobs.push({ name: `${levelDefs[2].id}-ecke`, def: levelDefs[2], kind: 'lay', cover: true });
+      jobs.push({ name: `${levelDefs[3].id}-ecke`, def: levelDefs[3], kind: 'lay', cover: true });
+      // Drei Bilder ohne Aufgabenkarte im Feld (eines mit Aufgabenkarten neben dem Blatt): noTask
+      for (let k = 1; k <= 3; k++) jobs.push({ name: `ohne-aufgabe-${k}`, def: levelDefs[k], kind: 'lay', noTask: true, extra: k === 2 });
+    } else {
+      for (const def of levelDefs) {
+        if (!assets.sheets[def.id]) throw new Error(`Blatt ${def.id} fehlt in der Druckansicht`);
+        for (let k = 0; k < PER_LEVEL; k++) jobs.push({ name: `${def.id}-${String(k + 1).padStart(2, '0')}`, def, kind: 'sheet' });
+      }
+      // Zwei Bilder mit verdeckter Ecke (Rückfall mit 3 Ecken + Rätselmarker)
+      jobs.push({ name: `${levelDefs[1].id}-ecke`, def: levelDefs[1], kind: 'sheet', cover: true });
+      jobs.push({ name: `${levelDefs[4].id}-ecke`, def: levelDefs[4], kind: 'sheet', cover: true });
+      jobs.push({ name: 'leer-tisch', def: null, kind: 'negative-empty' });
+      jobs.push({ name: 'leer-kartenbogen', def: null, kind: 'negative-cardsheet' });
+      jobs.push({ name: 'leer-karten', def: null, kind: 'negative-cards' });
     }
-    // Zwei Bilder mit verdeckter Ecke (Rückfall mit 3 Ecken + Rätselmarker)
-    jobs.push({ name: `${levelDefs[1].id}-ecke`, def: levelDefs[1], kind: 'sheet', cover: true });
-    jobs.push({ name: `${levelDefs[4].id}-ecke`, def: levelDefs[4], kind: 'sheet', cover: true });
-    jobs.push({ name: 'leer-tisch', def: null, kind: 'negative-empty' });
-    jobs.push({ name: 'leer-kartenbogen', def: null, kind: 'negative-cardsheet' });
-    jobs.push({ name: 'leer-karten', def: null, kind: 'negative-cards' });
 
     for (const job of jobs) {
       const s = makeScene(r, job.def ?? { maxCards: 0, cards: KINDS }, job.kind);
@@ -388,6 +453,12 @@ async function main() {
         for (let i = 0; i < 5; i++) s.loose.push({ kind: r.pick(KINDS), x: r.range(0, 260), y: r.range(0, 170), rot: r.range(0, 360) });
       }
       if (job.cover) { s.tilt = Math.min(s.tilt, 15); s.coverCorner = r.int(0, 3); }
+      if (job.noTask) {
+        s.task = null;
+        if (job.extra && !s.extraTasks.length) s.extraTasks.push({ x: -TASK_CARD.w - 8, y: r.range(0, 100), rot: r.range(-20, 20), scale: 1, id: null });
+      }
+      // Aufgaben neben dem Blatt: andere Rätsel als das im Feld
+      for (const t of s.extraTasks) t.id = r.pick(levelDefs.filter((d) => d.id !== s.task?.id)).id;
       const noiseSeed = r.int(1, 2 ** 31);
       const coverHue = r.range(0, 360), coverRot = r.range(0, Math.PI);
       await page.evaluate(buildFlat, { svg: sceneHtml(s, assets), s, table: TABLES[s.table](s.tableHue), FW, FH, PX, MARGIN });
@@ -405,14 +476,21 @@ async function main() {
       const shot = await page.evaluate(photoInPage, { png, FW, FH, PX, MARGIN, Hinv: cam.Hinv, W, H, s, cover, noiseSeed, maxBytes: 245 * 1024 });
       const file = join(OUT, `${job.name}.jpg`);
       writeFileSync(file, Buffer.from(shot.jpeg, 'base64'));
-      const truth = job.kind === 'sheet'
-        ? { levelId: job.def.id, slots: s.slots, ...(s.coverCorner != null ? { missingCorner: [s.coverCorner] } : {}) }
-        : { levelId: null, slots: [] };
+      const corner = s.coverCorner != null ? { missingCorner: [s.coverCorner] } : {};
+      const truth = job.kind === 'lay'
+        ? (s.task ? { blatt: 'legeblatt', levelId: job.def.id, slots: s.slots, ...corner } : { blatt: 'legeblatt', levelId: null, slots: [], warning: 'noTask', ...corner })
+        : job.kind === 'sheet'
+          ? { levelId: job.def.id, slots: s.slots, ...corner }
+          : { levelId: null, slots: [] };
       truth.szene = {
         drehung: Math.round(s.rotZ), neigung: Math.round(s.tilt), kamera: Math.round(s.camDist), druck: Math.round(s.printScale * 100) / 100,
         unschaerfe: Math.round(s.blur * 100) / 100, rauschen: Math.round(shot.noise * 1000) / 1000, jpeg: shot.quality, pxProMm: Math.round(cam.pxPerMm * 100) / 100,
         schief: s.cards.filter((c) => c.crooked).map((c) => c.slot), verkehrt: s.cards.filter((c) => Math.abs(c.rot) > 90).map((c) => c.slot),
-        daneben: s.loose.length
+        daneben: s.loose.length,
+        ...(job.kind === 'lay' ? {
+          aufgabe: s.task ? { dx: Math.round(s.task.dx * 10) / 10, dy: Math.round(s.task.dy * 10) / 10, drehung: Math.round(s.task.rot * 10) / 10, druck: Math.round(s.task.scale * 100) / 100 } : null,
+          aufgabenDaneben: s.extraTasks.length
+        } : {})
       };
       writeFileSync(join(OUT, `${job.name}.json`), JSON.stringify(truth, null, 1) + '\n');
       console.log(`${job.name}.jpg  ${Math.round(statSync(file).size / 1024)} KB  ${JSON.stringify(truth.szene)}`);

@@ -15,20 +15,29 @@ export type ScanWarning =
   | { kind: 'missingCorner'; corners: number[] } // 0 oben links, 1 oben rechts, 2 unten rechts, 3 unten links; [] = Ecken unstimmig
   | { kind: 'noSheet' }                          // kein Eckmarker und kein Rätselmarker
   | { kind: 'cardSheet' }                        // zusätzlich zu noSheet: viele Kartenmarker, also wohl der Kartenbogen
-  | { kind: 'noLevel' }                          // Ecken ja, Rätselmarker nicht lesbar
+  | { kind: 'noLevel' }                          // Ecken ja, Rätselmarker nicht lesbar (Legeblatt: zwei verschiedene Aufgabenkarten im Feld)
+  | { kind: 'noTask' }                           // Legeblatt erkannt, aber keine Aufgabenkarte im Aufgabenfeld
   | { kind: 'unknownLevel'; id: string }          // Rätselmarker gelesen, Rätsel gibt es nicht
   | { kind: 'outsideSlot'; count: number };       // Karten ausserhalb der Felder
 
 export interface ScanResult {
   levelId: string | null;
   /**
-   * Länge = maxCards des Rätsels; leer, wenn kein Rätsel erkannt wurde oder das Blatt nicht entzerrt
-   * werden konnte (mehr als eine Ecke fehlt). Fehlt genau eine Ecke, liest der Scanner die Felder über
-   * die drei Ecken und den Rätselmarker trotzdem und meldet zusätzlich `missingCorner`.
+   * Altes Rätselblatt (Ecken 0–3): Länge = maxCards des Rätsels.
+   * Legeblatt (Ecken 4–7): immer Länge 15 (`layBoardLayout().slots`); Karten jenseits von maxCards werden
+   * normal gemeldet, die App entscheidet.
+   * Leer, wenn kein Rätsel erkannt wurde (auch `noTask`) oder das Blatt nicht entzerrt werden konnte
+   * (mehr als eine Ecke fehlt). Fehlt genau eine Ecke, liest der Scanner die Felder trotzdem (Rückfall)
+   * und meldet zusätzlich `missingCorner`.
    */
   slots: SlotRead[];
   warnings: ScanWarning[];
-  /** Erkannte Ecken (Bildkoordinaten) für die Anzeige im Sucher; Index = Ecknummer. */
+  /**
+   * Erkannte Ecken (Bildkoordinaten) für die Anzeige im Sucher; Index = Ecke 0 oben links … 3 unten links
+   * (beim Legeblatt also Marker 4–7).
+   */
   corners: ([number, number] | null)[];
+  /** Welches Blatt erkannt wurde: altes Rätselblatt (Ecken 0–3) oder Legeblatt (Ecken 4–7). Fehlt ohne Blatt. */
+  sheet?: 'puzzle' | 'lay';
   ms: number;
 }

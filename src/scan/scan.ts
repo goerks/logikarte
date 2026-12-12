@@ -1,13 +1,14 @@
 import { CARD_MARKER, markerMeaning } from '../core/codes';
 import type { LevelDef } from '../core/level';
 import type { CardKind } from '../core/types';
-import { CARD, CARD_INSET, CORNER, cornerCenters, puzzleLayout, type Rect } from '../print/layout';
+import { CARD, CARD_INSET, CORNER, cornerCenters, layBoardLayout, LEVEL_MARKER, puzzleLayout, type Rect } from '../print/layout';
 import { decodeRefined, decodeSoft, detectMarkers, type ArMarker, type Gray } from './aruco';
 import { apply, homography, invert, quadCenter, type Homography, type Point } from './geometry';
 import type { ScanImage, ScanResult, ScanWarning, SlotRead } from './types';
 
 /**
- * Foto eines Rätselblatts → was liegt in welchem Feld.
+ * Foto eines Rätselblatts (Ecken 0–3) oder Legeblatts (Ecken 4–7, ab M3c) → was liegt in welchem Feld.
+ * Es gilt das Blatt mit mehr gefundenen Ecken. Beim Legeblatt zählt nur der Rätselmarker im Aufgabenfeld.
  *
  * 1. Graustufen; bei sehr grossen Bildern arbeitet Durchgang 1 verkleinert (längere Kante höchstens 2400 px).
  * 2. Marker suchen (js-aruco2, AprilTag 36h11), nur Nummern mit Bedeutung.
@@ -26,7 +27,11 @@ const SOFT_IDS = Object.values(CARD_MARKER);
 // Weiches Lesen: Mindest-Bestimmtheitsmass und Vorsprung vor dem zweitbesten Kartenmarker. Gemessen an
 // Entwicklungsbildern (nicht am Prüfsatz): richtige Lesungen R² 0.82–0.96 mit Vorsprung ≥ 0.21.
 const SOFT_OPTS = { minR2: 0.75, margin: 0.15, step: 0.75 };
-const CARD_SHEET_MIN = 8;     // so viele Kartenmarker ohne Blatt: wohl der Kartenbogen
+const CARD_SHEET_MIN = 8;
+const TASK_FIELD_TOLERANCE = 10; // mm, so weit darf die Mitte des Rätselmarkers ausserhalb des Aufgabenfelds liegen
+const SAME_TASK = 5;          // mm, zwei verschieden gelesene Rätselmarker so nah beieinander = derselbe Marker
+// Probe Legeblatt: so weit (mm) darf jede der 16 Markerecken der Eckmarker von ihrer Sollage abweichen
+const LAY_PROBE = 2.5;     // so viele Kartenmarker ohne Blatt: wohl der Kartenbogen
 // Adaptive Schwelle (Fensterradius in Pixeln, Mindestabstand zum Mittel), der Reihe nach bis etwas gefunden ist
 const PASS1_KERNELS = [4, 2, 7];
 const PASS2_TRIES = [{ kernel: 4, threshold: 7 }, { kernel: 2, threshold: 7 }, { kernel: 7, threshold: 7 }, { kernel: 3, threshold: 4 }, { kernel: 5, threshold: 4 }];
@@ -48,35 +53,65 @@ export function scanImage(img: ScanImage, levels: LevelDef[]): ScanResult {
   const pass1 = (kernel: number): Found[] => detectMarkers(small, { kernel })
     .map((m) => ({ marker: m, img: m.corners.map((c) => [(c.x + 0.5) * f - 0.5, (c.y + 0.5) * f - 0.5] as Point) }));
   const found = pass1(PASS1_KERNELS[0]);
-  const complete = () => [0, 1, 2, 3].every((i) => found.some((fd) => fd.marker.id === i)) && found.some((fd) => markerMeaning(fd.marker.id).kind === 'level');
   // Fehlt etwas, mit anderer Fenstergrösse der adaptiven Schwelle nochmals (andere Markergrössen, Unschärfe)
   for (const k of PASS1_KERNELS.slice(1)) {
-    if (complete()) break;
+    if (complete(found)) break;
     for (const fd of pass1(k)) if (!found.some((o) => o.marker.id === fd.marker.id && dist(quadCenter(o.img), quadCenter(fd.img)) < 5)) found.push(fd);
   }
 
-  const cornerFound: (Found | null)[] = [null, null, null, null];
-  for (const fd of found) {
-    const mm = markerMeaning(fd.marker.id);
-    if (mm.kind === 'corner') {
-      const prev = cornerFound[mm.index];
-      // zuerst kleinerer Hamming-Abstand, bei Gleichstand der grössere Marker
-      const better = !prev || fd.marker.hammingDistance < prev.marker.hammingDistance
-        || (fd.marker.hammingDistance === prev.marker.hammingDistance && area(fd.img) > area(prev.img));
-      if (better) cornerFound[mm.index] = fd;
-    }
-  }
-  const corners = cornerFound.map((c) => (c ? quadCenter(c.img) : null));
-  const missing = corners.flatMap((c, i) => (c ? [] : [i]));
+  const oldFound = pickCorners(found, 'corner'), layFound = pickCorners(found, 'layCorner');
+  const nOld = oldFound.filter(Boolean).length, nLay = layFound.filter(Boolean).length;
   const levelFound = found.filter((fd) => markerMeaning(fd.marker.id).kind === 'level');
-  const warnings: ScanWarning[] = [];
 
-  if (missing.length === 4 && levelFound.length === 0) {
+  if (nOld === 0 && nLay === 0 && levelFound.length === 0) {
     // Viele Karten, aber kein Blatt: wohl der Kartenbogen (die App sagt dann, was zu fotografieren ist)
     const cards = found.filter((fd) => markerMeaning(fd.marker.id).kind === 'card').length;
     const w: ScanWarning[] = cards >= CARD_SHEET_MIN ? [{ kind: 'noSheet' }, { kind: 'cardSheet' }] : [{ kind: 'noSheet' }];
-    return result({ levelId: null, slots: [], warnings: w, corners });
+    return result({ levelId: null, slots: [], warnings: w, corners: [null, null, null, null] });
   }
+  // Ecken beider Blätter im Bild: Es gilt das Blatt mit mehr gefundenen Ecken; bei Gleichstand nicht raten
+  if (nOld > 0 && nOld === nLay) {
+    return result({ levelId: null, slots: [], warnings: [{ kind: 'missingCorner', corners: [] }], corners: [null, null, null, null] });
+  }
+  return nLay > nOld
+    ? result(scanLayBoard(img, gray, found, layFound, levelFound, levels))
+    : result(scanPuzzleSheet(img, gray, found, oldFound, levelFound, levels));
+}
+
+/** Pro Eckposition der beste Eckmarker der Art: zuerst kleinerer Hamming-Abstand, bei Gleichstand der grössere. */
+function pickCorners(found: Found[], kind: 'corner' | 'layCorner'): (Found | null)[] {
+  const out: (Found | null)[] = [null, null, null, null];
+  for (const fd of found) {
+    const mm = markerMeaning(fd.marker.id);
+    if (mm.kind !== kind) continue;
+    const prev = out[mm.index];
+    const better = !prev || fd.marker.hammingDistance < prev.marker.hammingDistance
+      || (fd.marker.hammingDistance === prev.marker.hammingDistance && area(fd.img) > area(prev.img));
+    if (better) out[mm.index] = fd;
+  }
+  return out;
+}
+
+/**
+ * Reicht Durchgang 1? Rätselblatt: vier Ecken 0–3 und ein Rätselmarker. Legeblatt: vier Ecken 4–7 und ein
+ * Rätselmarker, dessen Mitte im Aufgabenfeld liegt (Marker neben dem Blatt zählen nicht).
+ */
+function complete(found: Found[]): boolean {
+  const levels = found.filter((fd) => markerMeaning(fd.marker.id).kind === 'level');
+  if (!levels.length) return false;
+  const old = pickCorners(found, 'corner');
+  if (old.every(Boolean)) return true;
+  const lay = pickCorners(found, 'layCorner');
+  if (!lay.every(Boolean)) return false;
+  const H = homography(lay.map((c) => quadCenter(c!.img)), cornerCenters());
+  return !!H && levels.some((fd) => inTaskField(apply(H, quadCenter(fd.img))));
+}
+
+/** Altes Rätselblatt (Ecken 0–3, Rätselmarker an fester Stelle, Felder nach maxCards). Unverändert seit M3. */
+function scanPuzzleSheet(img: ScanImage, gray: Gray, found: Found[], cornerFound: (Found | null)[], levelFound: Found[], levels: LevelDef[]): Omit<ScanResult, 'ms'> {
+  const corners = cornerFound.map((c) => (c ? quadCenter(c.img) : null));
+  const missing = corners.flatMap((c, i) => (c ? [] : [i]));
+  const warnings: ScanWarning[] = [];
   if (missing.length) warnings.push({ kind: 'missingCorner', corners: missing });
 
   // Rätsel: bei mehreren verschiedenen Rätselmarkern den mit dem kleinsten Hamming-Abstand
@@ -86,7 +121,7 @@ export function scanImage(img: ScanImage, levels: LevelDef[]): ScanResult {
   const def = lid ? levels.find((l) => l.id === lid) ?? null : null;
   if (lid && !def) warnings.push({ kind: 'unknownLevel', id: lid });
   if (!lid) warnings.push({ kind: 'noLevel' });
-  if (!def) return result({ levelId: null, slots: [], warnings, corners });
+  if (!def) return { levelId: null, slots: [], warnings, corners, sheet: 'puzzle' };
 
   // --- Homographie Bild → mm ---
   const layout = puzzleLayout(def);
@@ -105,20 +140,73 @@ export function scanImage(img: ScanImage, levels: LevelDef[]): ScanResult {
   const Hinv = H && invert(H);
   if (!H || !Hinv || !plausible(H, corners, levelHit, layout.levelMarker)) {
     if (!missing.length) warnings.push({ kind: 'missingCorner', corners: [] });
-    return result({ levelId: def.id, slots: [], warnings, corners });
+    return { levelId: def.id, slots: [], warnings, corners, sheet: 'puzzle' };
+  }
+  const { reads, outside } = readSlots(img, gray, found, H, Hinv, layout.slots);
+  if (outside) warnings.push({ kind: 'outsideSlot', count: outside });
+  return { levelId: def.id, slots: reads, warnings, corners, sheet: 'puzzle' };
+}
+
+/**
+ * Legeblatt (ab M3c): Ecken 4–7 → Homographie auf dieselben `cornerCenters()`. Die Aufgabenkarte liegt lose
+ * im Aufgabenfeld; gilt nur ein Rätselmarker, dessen Mitte im Feld liegt (±10 mm). Programmleiste: 15 Felder.
+ */
+function scanLayBoard(img: ScanImage, gray: Gray, found: Found[], cornerFound: (Found | null)[], levelFound: Found[], levels: LevelDef[]): Omit<ScanResult, 'ms'> {
+  const corners = cornerFound.map((c) => (c ? quadCenter(c.img) : null));
+  const missing = corners.flatMap((c, i) => (c ? [] : [i]));
+  const warnings: ScanWarning[] = [];
+  const fail = (): Omit<ScanResult, 'ms'> => ({ levelId: null, slots: [], warnings, corners, sheet: 'lay' });
+  if (missing.length) warnings.push({ kind: 'missingCorner', corners: missing });
+  // Ohne Entzerrung ist nicht zu sagen, welche Aufgabenkarte im Feld liegt: lieber nichts als raten
+  if (missing.length > 1) return fail();
+
+  // --- Homographie Bild → mm ---
+  let H: Homography | null;
+  if (missing.length === 0) {
+    H = homography(corners as Point[], cornerCenters());
+  } else {
+    // Rückfall: nur die drei Eckmarker, je mit allen vier Markerecken (kleinste Quadrate, 12 Punkte)
+    const src: Point[] = [], dst: Point[] = [];
+    cornerFound.forEach((c, i) => { if (c) { src.push(...c.img); dst.push(...squareCorners(cornerCenters()[i], CORNER.size)); } });
+    H = homography(src, dst);
+  }
+  const Hinv = H && invert(H);
+  if (!H || !Hinv || !layPlausible(H, cornerFound.map((c) => c?.img ?? null))) {
+    if (!missing.length) warnings.push({ kind: 'missingCorner', corners: [] });
+    return fail();
   }
 
+  // --- Aufgabe: Rätselmarker im Aufgabenfeld ---
+  const tasks = levelFound
+    .map((fd) => ({ fd, id: (markerMeaning(fd.marker.id) as { id: string }).id, mm: fd.img.map((p) => apply(H!, p)) }))
+    .filter((t) => inTaskField(quadCenter(t.mm)) && taskSized(t.mm))
+    .sort((a, b) => a.fd.marker.hammingDistance - b.fd.marker.hammingDistance || area(b.fd.img) - area(a.fd.img));
+  // Derselbe Marker an derselben Stelle verschieden gelesen: der sicherere zählt
+  const distinct: typeof tasks = [];
+  for (const t of tasks) if (!distinct.some((o) => o.id === t.id || dist(quadCenter(o.mm), quadCenter(t.mm)) < SAME_TASK)) distinct.push(t);
+  if (distinct.length === 0) { warnings.push({ kind: 'noTask' }); return fail(); }
+  if (distinct.length > 1) { warnings.push({ kind: 'noLevel' }); return fail(); }
+  const lid = distinct[0].id;
+  const def = levels.find((l) => l.id === lid);
+  if (!def) { warnings.push({ kind: 'unknownLevel', id: lid }); return fail(); }
+
+  const { reads, outside } = readSlots(img, gray, found, H, Hinv, layBoardLayout().slots);
+  if (outside) warnings.push({ kind: 'outsideSlot', count: outside });
+  return { levelId: def.id, slots: reads, warnings, corners, sheet: 'lay' };
+}
+
+/** Karten den Feldern zuordnen (Durchgang 1 plus Durchgang 2 in leeren Feldern). */
+function readSlots(img: ScanImage, gray: Gray, found: Found[], H: Homography, Hinv: Homography, slots: Rect[]): { reads: SlotRead[]; outside: number } {
   // --- Karten aus Durchgang 1 ---
   const hits: CardHit[] = [];
   for (const fd of found) {
     const mm = markerMeaning(fd.marker.id);
     if (mm.kind !== 'card') continue;
-    const hit = cardHit(mm.card, fd.img.map((p) => apply(H!, p)), fd.marker.hammingDistance);
+    const hit = cardHit(mm.card, fd.img.map((p) => apply(H, p)), fd.marker.hammingDistance);
     if (hit) addHit(hits, hit);
   }
 
   // --- Durchgang 2: Felder ohne Karte entzerrt und vergrössert absuchen ---
-  const slots = layout.slots;
   const covered = new Set<number>(); // etwas liegt im Feld, aber kein Marker ist lesbar
   let chroma: Gray | null | undefined; // Farbigkeit (max − min der RGB-Kanäle), erst bei Bedarf berechnet
   const occupied = (i: number) => hits.some((h) => slotOf(h.center, slots) === i);
@@ -179,8 +267,7 @@ export function scanImage(img: ScanImage, levels: LevelDef[]): ScanResult {
     const conf = Math.max(0.3, Math.min(1, 1 - 0.15 * h.hamming - Math.max(0, d - 4) / 20));
     return { card: h.card, confidence: Math.round(conf * 100) / 100 };
   });
-  if (outside) warnings.push({ kind: 'outsideSlot', count: outside });
-  return result({ levelId: def.id, slots: reads, warnings, corners });
+  return { reads, outside };
 }
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -211,6 +298,41 @@ function plausible(H: Homography, corners: (Point | null)[], level: Found | unde
     if (c && dist(apply(H, c), cc[i]) > 4) return false;
   }
   if (level && dist(apply(H, quadCenter(level.img)), [lm.x + lm.w / 2, lm.y + lm.h / 2]) > 8) return false;
+  return true;
+}
+
+/** Mitte (mm) im Aufgabenfeld des Legeblatts, mit Toleranz? */
+function inTaskField([x, y]: Point): boolean {
+  const f = layBoardLayout().taskField, t = TASK_FIELD_TOLERANCE;
+  return x > f.x - t && x < f.x + f.w + t && y > f.y - t && y < f.y + f.h + t;
+}
+
+/**
+ * Rätselmarker (mm) in plausibler Grösse? Die Aufgabenkarte kann mit anderem Massstab gedruckt sein als das
+ * Legeblatt (je 90–100 %), darum 16 mm × 0.8–1.25 und ungefähr quadratisch.
+ */
+function taskSized(q: Point[]): boolean {
+  const sides = q.map((p, k) => dist(p, q[(k + 1) % 4]));
+  const lo = Math.min(...sides), hi = Math.max(...sides);
+  return lo > LEVEL_MARKER * 0.8 && hi < LEVEL_MARKER * 1.25 && hi / lo < 1.25;
+}
+
+/**
+ * Probe der Homographie beim Legeblatt. Der Rätselmarker liegt hier lose und taugt nicht als Probe. Stattdessen:
+ * Alle vier Ecken jedes gefundenen Eckmarkers (nicht nur seine Mitte) müssen auf LAY_PROBE mm an ihrer Sollage
+ * liegen. Bei vier Ecken gehen nur die Mittelpunkte in die Rechnung ein; die 16 Markerecken prüfen damit
+ * unabhängig Grösse (14 mm), Form und Drehung jedes Eckmarkers. Ein falscher Eckmarker (zweites Blatt, Fehlgriff)
+ * verzerrt die Abbildung und fällt auf. Im Rückfall (drei Ecken, Ausgleich über 12 Markerecken) prüft sie die
+ * Restfehler der Ausgleichsrechnung.
+ */
+export function layPlausible(H: Homography, cornerQuads: (Point[] | null)[]): boolean {
+  const cc = cornerCenters();
+  for (let i = 0; i < 4; i++) {
+    const q = cornerQuads[i];
+    if (!q) continue;
+    const want = squareCorners(cc[i], CORNER.size);
+    if (q.some((p, k) => dist(apply(H, p), want[k]) > LAY_PROBE)) return false;
+  }
   return true;
 }
 

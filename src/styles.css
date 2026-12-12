@@ -119,19 +119,43 @@ button.pick:disabled { opacity: .4; }
 .printlink { margin-top: 14px; min-height: 44px; padding: 0 18px; border-radius: 999px; background: rgba(255,255,255,.7); font-weight: 800; font-size: 16px; }
 
 /* Druckansicht */
-.print { min-height: 100%; }
+.print { min-height: 100%; padding-bottom: calc(32px + var(--safe-b)); }
 .go.small { flex: none; min-height: 52px; font-size: 20px; padding: 0 20px; }
-.printhelp { padding: 16px max(3vw, 16px) 0; display: grid; gap: 8px; } .printhelp p { margin: 0; max-width: 80ch; font-size: 17px; }
-.docs { list-style: none; margin: 0; padding: 16px max(3vw, 16px) 32px; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
-.docs li { background: var(--paper); border: 2px solid var(--line); border-radius: 18px; overflow: hidden; display: grid; }
-.thumb { background: #f1ecdc; padding: 10px; }
+.printhelp { padding: 16px max(3vw, 16px) 0; display: grid; gap: 8px; } .printhelp p { margin: 0; max-width: 90ch; font-size: 17px; }
+.psecs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; padding: 0 max(3vw, 16px); }
+.psecs .psec { margin: 18px 0 0; }
+.psec { margin: 18px max(3vw, 16px) 0; background: var(--paper); border: 2px solid var(--line); border-radius: 20px; padding: 16px 18px 18px; }
+.psechead { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.psec h2 { font-size: 28px; }
+.pnote { margin: 4px 0 0; color: var(--soft); font-size: 16px; }
+.pcount { color: var(--ink); margin-left: 4px; white-space: nowrap; }
+.pickrow { display: flex; gap: 10px; margin: 14px 0 4px; }
+.chip { min-height: 44px; padding: 0 20px; border-radius: 999px; background: #f1ecdc; font-weight: 800; font-size: 17px; }
+.tasktiles h3 { margin: 12px 0 8px; font: 600 20px Fredoka, Nunito, sans-serif; }
+.tasktiles ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.tasktile { width: 100%; min-height: 64px; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 16px; text-align: left;
+  background: #fff; border: 3px solid var(--line); }
+.tasktile .codebadge { font-size: 20px; padding: 2px 8px; border-width: 2px; border-radius: 10px; }
+.tasktile.on { border-color: var(--ink); background: #fff8db; }
+.tasktile.on .codebadge { background: var(--sun); }
+.tasktile:not(.on) { color: var(--soft); }
+.tasktile:not(.on) .codebadge { border-color: #cfc7ab; }
+.tick { flex: none; width: 26px; height: 26px; border-radius: 8px; border: 2px solid #cfc7ab; display: grid; place-items: center; font-weight: 800; font-size: 17px; line-height: 1; }
+.tasktile.on .tick { background: var(--go); border-color: var(--go); color: #fff; }
+.tname { font-weight: 800; font-size: 16px; line-height: 1.2; }
+.docs { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.docs.one { grid-template-columns: minmax(0, 1fr); }
+.docs li { display: grid; gap: 6px; }
+.thumbname { font-weight: 800; font-size: 15px; color: var(--soft); }
+.thumb { background: #f1ecdc; padding: 10px; border-radius: 12px; }
 .thumb > svg.sheet { width: 100%; height: auto; display: block; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
-.docinfo { display: grid; gap: 4px; padding: 12px 14px 14px; } .docinfo span { color: var(--soft); font-size: 15px; }
-.docinfo .go { margin-top: 6px; }
+/* alte Rätselblätter (#drucken/alt) */
+.print > .docs { padding: 0 max(3vw, 16px); }
 .printroot { display: none; }
 @page { size: A4 landscape; margin: 0; }
 @media print {
   html, body, #app { height: auto; background: #fff; }
+  .print { padding: 0; }
   body > #app > * > :not(.printroot) { display: none !important; }
   .printroot { display: block; }
   .printroot .page { width: 297mm; height: 210mm; overflow: hidden; break-after: page; page-break-after: always; }
@@ -273,4 +297,6 @@ button.pick.target, .go.target { position: relative; }
   /* Einführung hoch: Bild oben, Text darunter */
   .introbody { grid-template-columns: minmax(0, 1fr); align-content: center; }
   .art.wide { max-height: 40dvh; }
+  /* Druck-Bildschirm hoch: Legeblatt und Kartenbogen untereinander */
+  .psecs { grid-template-columns: minmax(0, 1fr); }
 }

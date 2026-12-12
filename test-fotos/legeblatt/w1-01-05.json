@@ -1,0 +1,43 @@
+{
+ "blatt": "legeblatt",
+ "levelId": "w1-01",
+ "slots": [
+  null,
+  "move",
+  "move",
+  "move",
+  "move",
+  null,
+  "move",
+  "move",
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null
+ ],
+ "szene": {
+  "drehung": 201,
+  "neigung": 14,
+  "kamera": 721,
+  "druck": 0.97,
+  "unschaerfe": 0,
+  "rauschen": 0.035,
+  "jpeg": 67,
+  "pxProMm": 3.32,
+  "schief": [
+   2
+  ],
+  "verkehrt": [],
+  "daneben": 0,
+  "aufgabe": {
+   "dx": -3,
+   "dy": -1,
+   "drehung": 7.4,
+   "druck": 0.97
+  },
+  "aufgabenDaneben": 2
+ }
+}

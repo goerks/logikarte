@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { INTRO_BASICS } from '../content/tutorial';
 import { WORLD1 } from '../content/world1';
 import { parseLevel } from '../core/level';
-import { PrintScreen } from '../print/PrintScreen';
+import { LegacyPrintScreen, PrintScreen } from '../print/PrintScreen';
 import { introSeen, loadIntroStep, markIntroSeen, saveIntroStep } from '../store/intro';
 import { loadProgress, saveProgress, type Progress } from '../store/progress';
 import type { CardKind } from '../core/types';
@@ -11,7 +11,7 @@ import { IntroScreen } from './IntroScreen';
 import { LevelScreen } from './LevelScreen';
 import { MapScreen } from './MapScreen';
 
-/** Ansichten über die Adresse: #anleitung, #drucken, #foto oder #foto/w1-03 (Sucher), #w1-03 (Rätsel), sonst die Weltkarte. */
+/** Ansichten über die Adresse: #anleitung, #drucken (#drucken/alt: alte Rätselblätter für den Korpus), #foto oder #foto/w1-03 (Sucher), #w1-03 (Rätsel), sonst die Weltkarte. */
 const readHash = () => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; } };
 
 export function App() {
@@ -21,7 +21,7 @@ export function App() {
     // Erster Start (kein Fortschritt, Einführung nie gesehen): Einführung statt Weltkarte.
     // Gilt ohne Adresse und bei unbekannter Adresse; Direktlinks wie #w1-03 oder #foto gehen weiterhin direkt.
     const h = readHash();
-    const known = h === 'anleitung' || h === 'drucken' || h === 'foto' || h.startsWith('foto/') || levels.some((l) => l.def.id === h);
+    const known = h === 'anleitung' || h === 'drucken' || h === 'drucken/alt' || h === 'foto' || h.startsWith('foto/') || levels.some((l) => l.def.id === h);
     if (!known && !Object.keys(progress).length && !introSeen(INTRO_BASICS.id)) {
       history.replaceState(null, '', '#anleitung');
       return 'anleitung';
@@ -57,6 +57,7 @@ export function App() {
 
   if (route === 'anleitung') return <IntroScreen intro={INTRO_BASICS} start={loadIntroStep(INTRO_BASICS.id)} onDone={leaveIntro} />;
   if (route === 'drucken') return <PrintScreen levels={levels} onBack={() => go('')} />;
+  if (route === 'drucken/alt') return <LegacyPrintScreen levels={levels} onBack={() => go('')} />;
   if (route === 'foto' || route.startsWith('foto/')) {
     const from = levels.find((l) => l.def.id === route.slice(5));
     return (

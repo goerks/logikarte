@@ -39,7 +39,7 @@ export const INTRO_BASICS: Intro = {
     { title: 'Pip', text: 'Das ist Pip, der Igel. Pip will zum Stern.', art: 'pip' },
     { title: 'Die Karten', text: 'Pip läuft nur, wenn du ihm Karten gibst.', art: 'cards' },
     { title: 'Leiste und Los', text: 'Lege Karten in die Leiste. Dann tippe auf Los.', art: 'bar' },
-    { title: 'Am Tisch', text: 'Am Tisch geht das auch: Karten aufs Blatt legen und mit Foto zeigen.', art: 'table' }
+    { title: 'Am Tisch', text: 'Am Tisch geht das auch: Aufgabenkarte und Karten aufs Legeblatt legen und mit Foto zeigen.', art: 'table' }
   ],
   exercises: [
     {

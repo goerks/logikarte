@@ -1,21 +1,18 @@
-import { useEffect, useState } from 'preact/hooks';
-import { puzzleCode } from '../core/codes';
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import { parseLevelId, puzzleCode } from '../core/codes';
 import type { Level } from '../core/level';
 import { IconBack } from '../ui/icons';
-import { CardSheet, PuzzleSheet } from './Sheets';
+import { TASK_CARD } from './layout';
+import { CardSheet, LayBoardSheet, PuzzleSheet, TaskSheet } from './Sheets';
 
-type Doc = { id: string; title: string; note: string; render: () => preact.JSX.Element };
+type Doc = { id: string; title: string; render: () => preact.JSX.Element };
 
-export function PrintScreen({ levels, onBack }: { levels: Level[]; onBack(): void }) {
-  const docs: Doc[] = [
-    { id: 'karten', title: 'Kartenbogen', note: '36 Karten zum Ausschneiden', render: () => <CardSheet /> },
-    ...levels.map((l) => ({
-      id: l.def.id, title: `Rätsel ${puzzleCode(l.def.id)} · ${l.def.title}`, note: 'Rätselblatt mit Programmleiste',
-      render: () => <PuzzleSheet level={l} />
-    }))
-  ];
+const PER_SHEET = TASK_CARD.cols * TASK_CARD.rows;
+const sheets = (n: number) => (n === 1 ? '1 Blatt' : `${n} Blätter`);
+
+/** Druck auslösen: Blätter in .printroot rendern, dann window.print(); nach dem Druck wieder weg. */
+function usePrint() {
   const [printing, setPrinting] = useState<string[] | null>(null);
-
   useEffect(() => {
     if (!printing) return;
     const done = () => setPrinting(null);
@@ -23,6 +20,43 @@ export function PrintScreen({ levels, onBack }: { levels: Level[]; onBack(): voi
     const t = window.setTimeout(() => window.print(), 80);
     return () => { clearTimeout(t); window.removeEventListener('afterprint', done); };
   }, [printing]);
+  return [printing, setPrinting] as const;
+}
+
+function PrintRoot({ docs, ids }: { docs: Doc[]; ids: string[] }) {
+  return <div class="printroot">{docs.filter((d) => ids.includes(d.id)).map((d) => <div key={d.id} class="page" data-page={d.id}>{d.render()}</div>)}</div>;
+}
+
+/**
+ * Druck-Bildschirm (#drucken, für Erwachsene): Aufgabenbogen (Auswahl), Legeblatt, Kartenbogen.
+ * Jedes Blatt ist eine A4-Seite quer.
+ */
+export function PrintScreen({ levels, onBack }: { levels: Level[]; onBack(): void }) {
+  // Vorgabe: alle Aufgaben
+  const [sel, setSel] = useState<Set<string>>(() => new Set(levels.map((l) => l.def.id)));
+  const chosen = levels.filter((l) => sel.has(l.def.id));
+  const taskDocs: Doc[] = useMemo(() => {
+    const out: Doc[] = [];
+    for (let i = 0; i < chosen.length; i += PER_SHEET) {
+      const n = out.length + 1, part = chosen.slice(i, i + PER_SHEET);
+      out.push({ id: `aufgaben-${n}`, title: `Aufgabenbogen ${n}`, render: () => <TaskSheet levels={part} n={n} /> });
+    }
+    return out;
+  }, [chosen.map((l) => l.def.id).join()]);
+  const lay: Doc = { id: 'legeblatt', title: 'Legeblatt', render: () => <LayBoardSheet /> };
+  const cards: Doc = { id: 'karten', title: 'Kartenbogen', render: () => <CardSheet /> };
+  const docs = [...taskDocs, lay, cards];
+  const [printing, setPrinting] = usePrint();
+
+  const worlds = [...new Set(levels.map((l) => parseLevelId(l.def.id).world))];
+  const toggle = (id: string) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+
+  const thumb = (d: Doc) => (
+    <li key={d.id} data-doc={d.id}>
+      <div class="thumb">{d.render()}</div>
+      <span class="thumbname">{d.title}</span>
+    </li>
+  );
 
   return (
     <div class="print">
@@ -32,21 +66,92 @@ export function PrintScreen({ levels, onBack }: { levels: Level[]; onBack(): voi
         <button class="go small" onClick={() => setPrinting(docs.map((d) => d.id))}>Alles drucken</button>
       </header>
       <section class="printhelp">
-        <p><strong>So klappt es:</strong> A4 quer drucken, am besten in Originalgrösse (100 %). «An Seite anpassen» geht auch. Das Lineal auf dem Kartenbogen ist bei 100 % genau 10 cm lang. Die schwarz-weissen Quadrate liest die Kamera: Das Kind legt die Karten in die Felder und tippt in der App auf «Foto».</p>
+        <p><strong>So klappt es:</strong> Alle Blätter A4 quer drucken, am besten in Originalgrösse (100 %). «An Seite anpassen» geht auch. Das Lineal auf dem Kartenbogen ist bei 100 % genau 10 cm lang.</p>
+        <p><strong>So wird gespielt:</strong> Aufgabenkarten und Karten ausschneiden. Das Kind legt eine Aufgabenkarte in das Feld oben links auf dem Legeblatt, legt seine Karten der Reihe nach in die Felder und tippt in der App auf «Foto». Das Legeblatt passt zu allen Aufgaben.</p>
         <p><strong>Fotos bleiben auf dem iPad:</strong> Die App erkennt die Karten direkt auf dem Gerät. Fotos werden weder gespeichert noch verschickt.</p>
       </section>
+
+      <section class="psec" aria-labelledby="h-aufgaben">
+        <div class="psechead">
+          <div>
+            <h2 id="h-aufgaben">Aufgaben</h2>
+            <p class="pnote">Aufgabenkarten zum Ausschneiden, 6 pro Blatt. <b class="pcount" role="status">{chosen.length ? `${chosen.length} ${chosen.length === 1 ? 'Aufgabe' : 'Aufgaben'} · ${sheets(taskDocs.length)}` : 'Keine Aufgabe gewählt'}</b></p>
+          </div>
+          <button class="go alt small" disabled={!taskDocs.length} onClick={() => setPrinting(taskDocs.map((d) => d.id))} aria-label="Aufgabenbogen drucken">Drucken</button>
+        </div>
+        <div class="pickrow">
+          <button class="chip" onClick={() => setSel(new Set(levels.map((l) => l.def.id)))}>Alle</button>
+          <button class="chip" onClick={() => setSel(new Set())}>Keine</button>
+        </div>
+        {worlds.map((w) => (
+          <div key={w} class="tasktiles" role="group" aria-label={`Welt ${w}`}>
+            <h3>Welt {w}</h3>
+            <ul>
+              {levels.filter((l) => parseLevelId(l.def.id).world === w).map((l) => {
+                const on = sel.has(l.def.id), code = puzzleCode(l.def.id);
+                return (
+                  <li key={l.def.id}>
+                    <button class={`tasktile${on ? ' on' : ''}`} aria-pressed={on} onClick={() => toggle(l.def.id)} aria-label={`Aufgabe ${code} · ${l.def.title}`}>
+                      <span class="tick" aria-hidden="true">{on ? '✓' : ''}</span>
+                      <span class="codebadge">{code}</span>
+                      <span class="tname">{l.def.title}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+        {taskDocs.length > 0 && <ul class="docs">{taskDocs.map(thumb)}</ul>}
+      </section>
+
+      <div class="psecs">
+        <section class="psec" aria-labelledby="h-lege">
+          <div class="psechead">
+            <div><h2 id="h-lege">Legeblatt</h2><p class="pnote">Einmal drucken, passt zu allen Aufgaben.</p></div>
+            <button class="go alt small" onClick={() => setPrinting([lay.id])} aria-label="Legeblatt drucken">Drucken</button>
+          </div>
+          <ul class="docs one">{thumb(lay)}</ul>
+        </section>
+        <section class="psec" aria-labelledby="h-karten">
+          <div class="psechead">
+            <div><h2 id="h-karten">Kartenbogen</h2><p class="pnote">36 Karten zum Ausschneiden.</p></div>
+            <button class="go alt small" onClick={() => setPrinting([cards.id])} aria-label="Kartenbogen drucken">Drucken</button>
+          </div>
+          <ul class="docs one">{thumb(cards)}</ul>
+        </section>
+      </div>
+      {printing && <PrintRoot docs={docs} ids={printing} />}
+    </div>
+  );
+}
+
+/**
+ * Altes Rätselblatt (Ecken 0–3) und Kartenbogen, nur unter #drucken/alt (nicht verlinkt):
+ * Quelle für den alten Korpus des Scanners. Gleiche Struktur wie früher (.docs > li[data-doc]).
+ */
+export function LegacyPrintScreen({ levels, onBack }: { levels: Level[]; onBack(): void }) {
+  const docs: Doc[] = [
+    { id: 'karten', title: 'Kartenbogen', render: () => <CardSheet /> },
+    ...levels.map((l) => ({ id: l.def.id, title: `Rätselblatt ${puzzleCode(l.def.id)}`, render: () => <PuzzleSheet level={l} /> }))
+  ];
+  const [printing, setPrinting] = usePrint();
+  return (
+    <div class="print">
+      <header class="bar">
+        <button class="round ghost" onClick={onBack} aria-label="Zur Weltkarte"><IconBack /></button>
+        <div class="title"><small>Für Erwachsene</small><h1>Alte Rätselblätter</h1></div>
+        <button class="go small" onClick={() => setPrinting(docs.map((d) => d.id))}>Alles drucken</button>
+      </header>
       <ul class="docs">
         {docs.map((d) => (
           <li key={d.id} data-doc={d.id}>
             <div class="thumb">{d.render()}</div>
-            <div class="docinfo">
-              <b>{d.title}</b><span>{d.note}</span>
-              <button class="go alt small" onClick={() => setPrinting([d.id])} aria-label={`${d.title} drucken`}>Drucken</button>
-            </div>
+            <span class="thumbname">{d.title}</span>
           </li>
         ))}
       </ul>
-      {printing && <div class="printroot">{docs.filter((d) => printing.includes(d.id)).map((d) => <div key={d.id} class="page">{d.render()}</div>)}</div>}
+      {printing && <PrintRoot docs={docs} ids={printing} />}
     </div>
   );
 }

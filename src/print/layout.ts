@@ -63,8 +63,8 @@ export const CARD_GRID = { cols: 9, rows: 4 } as const;
 
 /** Aufgabenkarte: 6 pro A4 quer (3 × 2), Aussenmass inklusive Schneidrand. */
 export const TASK_CARD = { w: 99, h: 105, cols: 3, rows: 2 } as const;
-/** Rätselmarker auf der Aufgabenkarte, relativ zur Karte (unten rechts, mit Ruherand innerhalb der Karte). */
-export const TASK_MARKER: Rect = { x: TASK_CARD.w - 6 - LEVEL_MARKER, y: TASK_CARD.h - 6 - LEVEL_MARKER, w: LEVEL_MARKER, h: LEVEL_MARKER };
+/** Rätselmarker auf der Aufgabenkarte, relativ zur Karte (unten rechts, 8 mm vom Rand wie alle Druckelemente). */
+export const TASK_MARKER: Rect = { x: TASK_CARD.w - 8 - LEVEL_MARKER, y: TASK_CARD.h - 8 - LEVEL_MARKER, w: LEVEL_MARKER, h: LEVEL_MARKER };
 
 /** Lage der Aufgabenkarten auf einem Aufgabenbogen (A4 quer), Index 0–5 zeilenweise. */
 export function taskCardSlots(): Rect[] {
