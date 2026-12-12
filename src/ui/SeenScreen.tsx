@@ -16,7 +16,7 @@ const fieldName = (f: Field) => (f === null ? 'leer' : f === '?' ? 'unsicher, Fr
 const list = (nums: number[]) => (nums.length === 1 ? `${nums[0]}` : `${nums.slice(0, -1).join(', ')} und ${nums[nums.length - 1]}`);
 const karten = (n: number) => (n === 1 ? '1 Karte' : `${n} Karten`);
 /** Kartenname im Satz: «Die Apfel-Karte gibt es …» */
-const CARD_NAME: Record<CardKind, string> = { move: 'Vorwärts-Karte', turnL: 'Links-Karte', turnR: 'Rechts-Karte', pick: 'Apfel-Karte' };
+const CARD_NAME: Record<CardKind, string> = { move: 'Vorwärts-Karte', turnL: 'Links-Karte', turnR: 'Rechts-Karte', pick: 'Apfel-Karte', jump: 'Hüpf-Karte' /* M3d-Platzhalter (Kern): App-Rolle ersetzt */ };
 
 /** Zu viele Karten für die Aufgabe (Legeblatt hat 15 Felder, die Aufgabe erlaubt weniger)? Zählt Karten und «?». */
 export function tooManyHint(fields: Field[], max: number): string | null {

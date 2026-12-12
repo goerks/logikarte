@@ -27,8 +27,8 @@ describe('Markersuche', () => {
     }
   });
 
-  it('ignoriert Marker ohne Bedeutung (z.B. 12) und leere Bilder', () => {
-    expect(detectMarkers(image(markerGrid(12)))).toEqual([]);
+  it('ignoriert Marker ohne Bedeutung (z.B. 13) und leere Bilder', () => {
+    expect(detectMarkers(image(markerGrid(13)))).toEqual([]); // M3d: 12 ist jetzt die Hüpf-Karte
     expect(detectMarkers({ width: 50, height: 50, data: new Uint8ClampedArray(2500).fill(200) })).toEqual([]);
   });
 

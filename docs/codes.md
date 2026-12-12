@@ -20,7 +20,8 @@ Technische ID: `w1-03`. Direktaufruf: `https://goerks.github.io/logikarte/#w1-03
 | 9 | Karte «links» |
 | 10 | Karte «rechts» |
 | 11 | Karte «Apfel» |
-| 12–31 | reserviert für weitere Karten und Puzzleteile |
+| 12 | Karte «hüpfen» (ab M3d, Kartencode `J`) |
+| 13–31 | reserviert für weitere Karten und Puzzleteile |
 | 32 + (Welt − 1) · 20 + (Rätsel − 1) | Rätsel, z.B. 1-3 → 34, 2-1 → 52 |
 
 **Für den Scanner (M3):** js-aruco2 mit `dictionaryName: 'APRILTAG_36h11'` und `maxHammingDistance: 3`

@@ -273,4 +273,4 @@ function layComposition(sc: Scene[]): string[] {
   ];
 }
 
-const SHORT: Record<CardKind, string> = { move: 'V', turnL: 'L', turnR: 'R', pick: 'A' };
+const SHORT: Record<CardKind, string> = { move: 'V', turnL: 'L', turnR: 'R', pick: 'A', jump: 'H' /* M3d-Platzhalter (Kern): App-Rolle ersetzt */ };

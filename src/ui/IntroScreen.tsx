@@ -12,7 +12,7 @@ import { Pip } from './Pip';
 import { canSpeak, speak } from './speak';
 
 const KINDS: CardKind[] = ['move', 'turnL', 'turnR', 'pick'];
-const COLOR: Record<CardKind, string> = { move: '#118ab2', turnL: '#ff8c42', turnR: '#7b5cd6', pick: '#ef476f' };
+const COLOR: Record<CardKind, string> = { move: '#118ab2', turnL: '#ff8c42', turnR: '#7b5cd6', pick: '#ef476f', jump: '#06a77d' /* M3d-Platzhalter (Kern): App-Rolle ersetzt */ };
 
 /** Bild 1: Pip auf der Wiese, ein Feld Weg, dann der Stern. */
 function ArtPip() {
@@ -108,7 +108,7 @@ function ArtDone() {
   );
 }
 
-const ART: Record<IntroArt, () => preact.JSX.Element> = { pip: ArtPip, cards: ArtCards, bar: ArtBar, table: ArtTable };
+const ART: Record<IntroArt, () => preact.JSX.Element> = { pip: ArtPip, cards: ArtCards, bar: ArtBar, table: ArtTable, jump: ArtPip, land: ArtPip /* M3d-Platzhalter (Kern): App-Rolle ersetzt */ };
 
 interface Props {
   intro: Intro;

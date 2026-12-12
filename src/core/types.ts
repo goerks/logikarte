@@ -6,8 +6,8 @@ export const DY = [0, 1, 0, -1] as const;
 export interface Pos { x: number; y: number }
 export const key = (p: Pos) => `${p.x},${p.y}`;
 
-/** Physische Karten, die ein Kind legen kann (Variante A). */
-export type CardKind = 'move' | 'turnL' | 'turnR' | 'pick';
+/** Physische Karten, die ein Kind legen kann (Variante A). `jump` = hüpfen (ab M3d). */
+export type CardKind = 'move' | 'turnL' | 'turnR' | 'pick' | 'jump';
 
 export type Cond = { kind: 'blocked' } | { kind: 'onItem' } | { kind: 'atGoal' };
 
@@ -17,6 +17,8 @@ export type Cond = { kind: 'blocked' } | { kind: 'onItem' } | { kind: 'atGoal' }
  */
 export type Stmt = (
   | { op: 'move' }
+  /** Hüpfen: zwei Felder in Blickrichtung, das Feld dazwischen wird übersprungen. */
+  | { op: 'jump' }
   | { op: 'turn'; dir: 'L' | 'R' }
   | { op: 'act'; what: 'pick' }
   | { op: 'repeat'; times: number; body: Stmt[] }

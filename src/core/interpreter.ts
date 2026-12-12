@@ -1,12 +1,28 @@
-import { free, type Level } from './level';
+import { free, inside, type Level } from './level';
 import { DX, DY, key, type Cond, type Dir, type Pos, type Program, type Stmt } from './types';
 
+/** `bump` = Programm hält, weil ein Schritt nicht ging (Stein, Rand, auch Hüpfen ins Wasser). */
 export type Outcome = 'win' | 'bump' | 'end' | 'limit';
 
-/** Ein Ereignis pro Schritt. Die Bühne spielt sie ab, Tests prüfen sie. */
+/**
+ * Ein Sprung (Hüpfen): von `from` über `over` nach `to`, alles in Blickrichtung.
+ * `to` kann ausserhalb des Spielfelds liegen (nur bei misslungenem Sprung).
+ */
+export interface JumpPath { from: Pos; over: Pos; to: Pos }
+
+/**
+ * Ein Ereignis pro Schritt. Die Bühne spielt sie ab, Tests prüfen sie.
+ * Hüpfen (M3d):
+ *  - `jump`: gelungen, Pip steht danach auf `to`. Ein Apfel auf `over` bleibt liegen.
+ *  - `splash`: Landung im Wasser. Pip platscht und steht danach wieder auf `from`; Programm hält (outcome `bump`).
+ *  - `bump` mit `jump`: Landung auf einem Stein (`edge` false) oder ausserhalb (`edge` true). Pip bleibt auf `from`.
+ *    Ohne `jump` ist `bump` wie bisher das Anstossen beim Laufen (Feld direkt vor Pip).
+ */
 export type Ev =
   | { t: 'move'; to: Pos; src?: number }
-  | { t: 'bump'; src?: number }
+  | { t: 'bump'; src?: number; jump?: JumpPath & { edge: boolean } }
+  | ({ t: 'jump'; src?: number } & JumpPath)
+  | ({ t: 'splash'; src?: number } & JumpPath)
   | { t: 'turn'; dir: Dir; delta: 1 | -1; src?: number }
   | { t: 'pick'; ok: boolean; at: Pos; src?: number }
   | { t: 'done'; outcome: Outcome; itemsLeft: number; atGoal: boolean };
@@ -36,6 +52,21 @@ export function* run(level: Level, prog: Program, limit = STEP_LIMIT): Generator
           if (!free(level, n)) { yield { t: 'bump', src: st.src }; outcome = 'bump'; return true; }
           pos.x = n.x; pos.y = n.y;
           yield { t: 'move', to: { ...pos }, src: st.src };
+          if (won()) { outcome = 'win'; return true; }
+          break;
+        }
+        case 'jump': {
+          const from = { ...pos }, over = ahead();
+          const to = { x: over.x + DX[dir], y: over.y + DY[dir] };
+          const path = { from, over, to };
+          if (!free(level, to)) {
+            // Misslungene Landung: Pip bleibt, wo er war; das Programm hält wie beim Anstossen.
+            if (level.water.has(key(to))) yield { t: 'splash', ...path, src: st.src };
+            else yield { t: 'bump', jump: { ...path, edge: !inside(level, to) }, src: st.src };
+            outcome = 'bump'; return true;
+          }
+          pos.x = to.x; pos.y = to.y;
+          yield { t: 'jump', ...path, src: st.src };
           if (won()) { outcome = 'win'; return true; }
           break;
         }

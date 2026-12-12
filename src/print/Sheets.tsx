@@ -6,7 +6,7 @@ import { CARD_LABEL, ICON } from '../ui/Card';
 import { CARD, CARD_GRID, CARD_INSET, CARD_SHEET, CORNER, LEVEL_MARKER, PAGE, TASK_CARD, TASK_MARKER, cornerCenters, layBoardLayout, puzzleLayout, taskCardSlots } from './layout';
 import { Marker } from './Marker';
 
-const COLOR: Record<CardKind, string> = { move: '#118ab2', turnL: '#ff8c42', turnR: '#7b5cd6', pick: '#ef476f' };
+const COLOR: Record<CardKind, string> = { move: '#118ab2', turnL: '#ff8c42', turnR: '#7b5cd6', pick: '#ef476f', jump: '#06a77d' /* M3d-Platzhalter (Kern): App-Rolle ersetzt */ };
 const INK = '#1d1a3a';
 
 function Page({ children, label }: { children: preact.ComponentChildren; label: string }) {

@@ -1,6 +1,6 @@
 import type { CardKind } from '../core/types';
 
-export const CARD_LABEL: Record<CardKind, string> = { move: 'vor', turnL: 'links', turnR: 'rechts', pick: 'Apfel' };
+export const CARD_LABEL: Record<CardKind, string> = { move: 'vor', turnL: 'links', turnR: 'rechts', pick: 'Apfel', jump: 'hüpfen' /* M3d-Platzhalter (Kern): App-Rolle ersetzt */ };
 
 export const ICON: Record<CardKind, preact.JSX.Element> = {
   move: <path d="M24 40V9M11 22 24 9l13 13" />,
@@ -11,7 +11,8 @@ export const ICON: Record<CardKind, preact.JSX.Element> = {
       <path d="M24 17c-5-4-14-2-14 8 0 9 7 17 14 14 7 3 14-5 14-14 0-10-9-12-14-8z" fill="#fff" stroke="none" />
       <path d="M24 17c0-4 2-8 6-9" />
     </g>
-  )
+  ),
+  jump: <path d="M8 38c4-22 28-22 32 0m-7-6 7 6 3-9" /> /* M3d-Platzhalter (Kern): App-Rolle ersetzt */
 };
 
 export function CardIcon({ kind }: { kind: CardKind }) {

@@ -1,9 +1,9 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { WORLD1 } from '../content/world1';
+import { ALL_LEVELS } from '../content/worlds';
 import { APRILTAG_36H11 } from './apriltag36h11';
-import { CARD_MARKER, CORNER_MARKERS, decodeGrid, levelMarker, markerGrid, markerMeaning, parseLevelId, puzzleCode } from './codes';
+import { CARD_MARKER, CORNER_MARKERS, LAY_CORNER_MARKERS, decodeGrid, levelMarker, markerGrid, markerMeaning, parseLevelId, puzzleCode } from './codes';
 
 describe('Marker-Codes', () => {
   it('stimmen mit dem Wörterbuch der Scan-Bibliothek überein', () => {
@@ -23,15 +23,17 @@ describe('Marker-Codes', () => {
   });
 
   it('Ecken, Karten und Rätsel überschneiden sich nicht', () => {
-    const used = [...CORNER_MARKERS, ...Object.values(CARD_MARKER), ...WORLD1.map((l) => levelMarker(l.id))];
+    const used = [...CORNER_MARKERS, ...LAY_CORNER_MARKERS, ...Object.values(CARD_MARKER), ...ALL_LEVELS.map((l) => levelMarker(l.id))];
     expect(new Set(used).size).toBe(used.length);
   });
 
   it('jedes Rätsel hat einen eindeutigen Marker und Code, und beide führen zurück', () => {
-    for (const l of WORLD1) {
+    for (const l of ALL_LEVELS) {
       expect(markerMeaning(levelMarker(l.id))).toEqual({ kind: 'level', id: l.id });
     }
-    expect(new Set(WORLD1.map((l) => puzzleCode(l.id))).size).toBe(WORLD1.length);
+    expect(new Set(ALL_LEVELS.map((l) => puzzleCode(l.id))).size).toBe(ALL_LEVELS.length);
+    expect(puzzleCode('w2-05')).toBe('2-5');
+    expect(levelMarker('w2-05')).toBe(56);
     expect(puzzleCode('w1-03')).toBe('1-3');
     expect(levelMarker('w1-01')).toBe(32);
     expect(levelMarker('w2-01')).toBe(52);
@@ -41,7 +43,9 @@ describe('Marker-Codes', () => {
     for (const [card, m] of Object.entries(CARD_MARKER)) expect(markerMeaning(m)).toEqual({ kind: 'card', card });
     expect(markerMeaning(5)).toEqual({ kind: 'layCorner', index: 1 });
     for (let m = 4; m <= 7; m++) expect(markerMeaning(m)).toEqual({ kind: 'layCorner', index: m - 4 });
-    expect(markerMeaning(12)).toEqual({ kind: 'unknown' });
+    expect(CARD_MARKER.jump).toBe(12);
+    expect(markerMeaning(12)).toEqual({ kind: 'card', card: 'jump' });
+    expect(markerMeaning(13)).toEqual({ kind: 'unknown' });
   });
 
   it('lehnt ungültige Rätsel-IDs ab', () => {

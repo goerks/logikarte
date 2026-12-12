@@ -8,13 +8,13 @@ import type { CardKind } from './types';
  * Marker-Nummern (AprilTag 36h11):
  *   0–3    Eckmarker des Rätselblatts (bis M3): oben links, oben rechts, unten rechts, unten links
  *   4–7    Eckmarker des Legeblatts (ab M3c), gleiche Reihenfolge
- *   8–31   Karten und später Puzzleteile (8 vor, 9 links, 10 rechts, 11 Apfel, Rest reserviert)
+ *   8–31   Karten und später Puzzleteile (8 vor, 9 links, 10 rechts, 11 Apfel, 12 hüpfen, Rest reserviert)
  *   32+    Rätsel: 32 + (Welt − 1) · 20 + (Rätsel − 1), also höchstens 20 Rätsel pro Welt
  */
 export const CORNER_MARKERS = [0, 1, 2, 3] as const;
 export const LAY_CORNER_MARKERS = [4, 5, 6, 7] as const;
 
-export const CARD_MARKER: Record<CardKind, number> = { move: 8, turnL: 9, turnR: 10, pick: 11 };
+export const CARD_MARKER: Record<CardKind, number> = { move: 8, turnL: 9, turnR: 10, pick: 11, jump: 12 };
 
 const LEVEL_BASE = 32;
 const PER_WORLD = 20;

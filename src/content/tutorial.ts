@@ -7,8 +7,14 @@ import type { LevelDef } from '../core/level';
  * nicht auf der Weltkarte, nicht im Druck, keine Sterne.
  */
 
-/** Bilder der Bildergeschichte; die Oberfläche zeichnet sie (src/ui/IntroScreen.tsx). */
-export type IntroArt = 'pip' | 'cards' | 'bar' | 'table';
+/**
+ * Bilder der Bildergeschichte; die Oberfläche zeichnet sie (src/ui/IntroScreen.tsx).
+ * Hüpfkarte (M3d):
+ *  - `jump`: Pip springt in einem Bogen über einen Stein (und daneben Wasser) auf die Wiese; Hüpf-Karte daneben.
+ *  - `land`: links Pip landet im Wasser («platsch!», rot markiert), rechts Pip springt über einen Apfel,
+ *    der Apfel bleibt liegen.
+ */
+export type IntroArt = 'pip' | 'cards' | 'bar' | 'table' | 'jump' | 'land';
 
 export interface IntroPage { title: string; text: string; art: IntroArt }
 
@@ -75,5 +81,33 @@ export const INTRO_BASICS: Intro = {
   doneText: 'Jetzt kannst du es alleine!'
 };
 
+/**
+ * Einführung der Hüpf-Karte (M3d): einmal beim ersten Öffnen von Welt 2, über «Anleitung» wieder aufrufbar.
+ * Merker im Speicher: logikarte.intro.huepfen.v1
+ */
+export const INTRO_JUMP: Intro = {
+  id: 'huepfen',
+  pages: [
+    { title: 'Die Hüpf-Karte', text: 'Mit der Hüpf-Karte springt Pip zwei Felder weit. Er springt über Steine, Wasser und Wiese.', art: 'jump' },
+    { title: 'Gut landen', text: 'Pip muss auf der Wiese landen. Im Wasser macht es platsch! Springt Pip über einen Apfel, bleibt der Apfel liegen.', art: 'land' }
+  ],
+  exercises: [
+    {
+      level: {
+        id: 't-j1', title: 'Hopp!',
+        story: 'Ein Stein liegt vor dem Stern. Pip hüpft darüber.',
+        grid: ['....', 'S.#G', '....'],
+        dir: 'E', cards: ['move', 'jump'], maxCards: 5, best: 2, solution: 'FJ'
+      },
+      notes: { 0: 'Pip ist noch zu weit weg. Erst ein Schritt vor.', 1: 'Jetzt liegt der Stein direkt vor Pip. Nimm die Hüpf-Karte.' },
+      winTitle: 'Super!', winText: 'Pip ist über den Stein gehüpft.'
+    }
+  ],
+  doneText: 'Jetzt kann Pip hüpfen. Auf zum Bach!'
+};
+
+/** Alle Einführungen (für Tests und die Anleitung). */
+export const INTROS: Intro[] = [INTRO_BASICS, INTRO_JUMP];
+
 /** Alle Übungs-Rätsel (für Tests: Löserwert, ausserhalb der Welten). */
-export const TUTORIAL: LevelDef[] = INTRO_BASICS.exercises.map((e) => e.level);
+export const TUTORIAL: LevelDef[] = INTROS.flatMap((i) => i.exercises.map((e) => e.level));

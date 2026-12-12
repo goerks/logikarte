@@ -1,8 +1,8 @@
 import type { CardKind, Program, Stmt } from './types';
 
 /** Ein Buchstabe pro Karte, für Lösungen in Level-Dateien und Tests. */
-export const CODE: Record<CardKind, string> = { move: 'F', turnL: 'L', turnR: 'R', pick: 'P' };
-const FROM_CODE: Record<string, CardKind> = { F: 'move', L: 'turnL', R: 'turnR', P: 'pick' };
+export const CODE: Record<CardKind, string> = { move: 'F', turnL: 'L', turnR: 'R', pick: 'P', jump: 'J' };
+const FROM_CODE: Record<string, CardKind> = { F: 'move', L: 'turnL', R: 'turnR', P: 'pick', J: 'jump' };
 
 export function cardToStmt(card: CardKind, src: number): Stmt {
   switch (card) {
@@ -10,6 +10,7 @@ export function cardToStmt(card: CardKind, src: number): Stmt {
     case 'turnL': return { op: 'turn', dir: 'L', src };
     case 'turnR': return { op: 'turn', dir: 'R', src };
     case 'pick': return { op: 'act', what: 'pick', src };
+    case 'jump': return { op: 'jump', src };
   }
 }
 
