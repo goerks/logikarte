@@ -1,49 +1,66 @@
-# Logikarte
+<p align="center">
+  <img src="docs/bilder/banner.svg" alt="Logikarte – Karten legen, fotografieren, Pip läuft dein Programm" width="100%">
+</p>
 
-Programmieren lernen mit Karten auf dem Tisch. Das Kind legt Befehlskarten in eine Programmleiste,
-das iPad macht ein Foto, und die Figur Pip läuft das Programm als Animation ab.
+<h3 align="center">Programmieren lernen mit Karten auf dem Tisch – und Pip, dem Igel 🦔</h3>
 
-Start mit Pfeilkarten auf Papier (Variante A), Ausbau zu einem Puzzle-Stecksystem aus Karton (Variante B).
-Läuft als PWA: installierbar, offline nutzbar, keine Fotos verlassen das Gerät.
+<p align="center">
+  <a href="https://goerks.github.io/logikarte/"><b>▶ Jetzt spielen</b></a> ·
+  für Kinder von <b>7 bis 10 Jahren</b> · kostenlos · ohne Werbung · funktioniert offline
+</p>
 
-**App:** https://goerks.github.io/logikarte/ (nach dem ersten Deployment)
+---
 
-## Stand
+## Worum geht es?
 
-| Meilenstein | Inhalt | Stand |
-|---|---|---|
-| M0 | Gerüst, PWA, Tests, automatisches Deployment | fertig |
-| M1 | Spielkern, Bühne mit Pip, Welt 1 mit 5 Rätseln, Karten antippen | fertig |
-| M2 | Druckmaterial: Kartenbogen mit Markern, Rätselblätter, Rätsel-Codes, Pip als Igel | fertig, Familien-Spieltest offen |
-| M3 | Foto und Erkennung: Sucher, Erkennung auf dem Gerät, Bestätigung «Ich sehe N Karten» | fertig, Test mit echten Fotos offen |
-| M4–M7 | Design und Klang, Schleifen, Stecksystem, Funktionen und Variablen | offen |
+Pip, der kleine Igel, will zum Stern – und manchmal noch einen Apfel einsammeln. Aber Pip läuft nur,
+wenn man ihm sagt, wie: mit **Karten**. ⬆️ vor, ↰ links, ↱ rechts, 🍎 Apfel.
 
-Druckmaterial: in der App «Karten und Rätsel ausdrucken» (A4 quer, 100 %). Codes: [docs/codes.md](docs/codes.md).
+Das Besondere: Gespielt wird **am Tisch, mit echten Papierkarten**. Das Kind legt sein Programm,
+fotografiert es mit dem iPad – und schaut zu, ob Pip am Ziel ankommt. Ganz nebenbei lernt es,
+was Programmieren im Kern ist: Schritte in die richtige Reihenfolge bringen, ausprobieren, Fehler finden.
 
-Details: [docs/konzept.md](docs/konzept.md) · Entwicklung mit KI-Rollen: [docs/entwicklung.md](docs/entwicklung.md)
+## So wird gespielt
 
-## Entwickeln
+| 1. Drucken | 2. Legen | 3. Foto | 4. Pip läuft |
+|:---:|:---:|:---:|:---:|
+| Kartenbogen und Legeblatt einmal ausdrucken und ausschneiden | Aufgabe aussuchen und die Karten der Reihe nach aufs Legeblatt legen | In der App auf «Foto» tippen – das iPad erkennt Aufgabe und Karten | Pip läuft das Programm ab. Am Stern? ⭐⭐⭐ |
 
-```bash
-npm install
-npm run dev      # lokaler Server
-npm test         # Spielkern und Level-Prüfung
-npm run check    # Typen, Unit-Tests, End-to-End (iPad quer/hoch)
-npm run spieler  # Spielwerkzeug der KI-Testspielerin (siehe docs/testkonzept.md)
-npm run build    # Produktionsbuild nach dist/
-```
+Kein Drucker zur Hand? Die Karten lassen sich auch direkt in der App antippen.
 
-Für lokale Tests ohne Unterpfad: `BASE_PATH=/ npm run dev`.
+<p align="center">
+  <img src="docs/bilder/einfuehrung.png" alt="Einführung: Das ist Pip, der Igel. Pip will zum Stern." width="49%">
+  <img src="docs/bilder/raetsel.png" alt="Ein Rätsel mit Spielfeld, Programmleiste und Karten" width="49%">
+</p>
+<p align="center">
+  <img src="docs/bilder/weltkarte.png" alt="Weltkarte mit Rätseln und Sternen" width="49%">
+  <img src="docs/bilder/legeblatt.png" alt="Legeblatt zum Ausdrucken" width="49%">
+</p>
 
-## Aufbau
+## Für wen?
 
-```
-src/core/      Spielsprache, Interpreter, Level-Format, Löser, Codes und Marker (ohne UI, vollständig getestet)
-src/print/     Kartenbogen und Rätselblätter, Masse in mm (auch für den Scanner)
-src/content/   Welten und Rätsel als Daten
-src/ui/        Preact-Oberfläche, Bühne als SVG
-src/store/     Fortschritt (lokal, später austauschbar)
-```
+- **Kinder von 7 bis 10 Jahren.** Lesen ist kaum nötig: Alles ist mit Bildern erklärt, Texte kann man sich vorlesen lassen.
+  Jüngere Kinder spielen gut zusammen mit Erwachsenen.
+- **Eltern und Lehrpersonen**, die Programmieren ohne Bildschirmstarren zeigen möchten:
+  Gedacht wird am Tisch, das iPad ist nur der Prüfer.
+- Läuft auf **iPad und Tablet** (am besten als App auf dem Home-Bildschirm) und im **Browser am Computer**.
 
-Neues Rätsel: Eintrag in `src/content/world1.ts` ergänzen. `npm test` prüft, ob es lösbar ist und ob
-`best` wirklich die kleinste Kartenzahl ist.
+## Was man braucht
+
+- ein iPad oder Tablet mit Kamera (ohne Kamera geht es mit Antippen)
+- einen Drucker für A4, eine Schere – und etwas Freude am Knobeln
+
+## Sicher und ehrlich
+
+- 🔒 **Keine Fotos ins Netz.** Die Erkennung läuft auf dem Gerät, Bilder werden nicht gespeichert.
+- 🚫 **Kein Konto, kein Tracking, keine Werbung, keine Käufe.**
+- ✈️ **Offline spielbar**, sobald die App einmal geöffnet wurde.
+
+## Was kommt noch?
+
+Mehr Welten, Klang und Geschichten, eine Schleifenkarte, ein kindgerechter «Fehlersucher»,
+später ein Stecksystem aus Karton und Belohnungen für gesammelte Sterne.
+
+---
+
+<sub>Technik, Entwicklung und Stand der Meilensteine: [docs/technik.md](docs/technik.md)</sub>
